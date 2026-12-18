@@ -1,4 +1,5 @@
 name: Deploy demo to GitHub Pages
+# Link demo: https://zerofear1234.github.io/customer-segmentation/
 
 on:
   push:
