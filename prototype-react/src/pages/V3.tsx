@@ -282,7 +282,7 @@ function TreeCell(p: any) {
   if (width < 4 || height < 4) return null
   const fills = ['#0213B0', '#4798F8', '#74CAFA', '#8F44AA']; const fill = fills[Math.floor((index ?? 0) / 3) % 4]
   const label = String(name); const fits = width > label.length * 6.3 + 14 && height > 24; const two = fits && height > 44
-  return <g><rect x={x} y={y} width={width} height={height} fill={fill} stroke="#fff" strokeWidth={2} rx={3}><title>{`${name} · ${nfc(size)}`}</title></rect>{fits && <text x={x + 8} y={y + 18} fontSize={11.5} fill={fill === '#74CAFA' ? '#14183A' : '#fff'}>{label}</text>}{two && <text x={x + 8} y={y + 34} fontSize={11} fill={fill === '#74CAFA' ? '#14183A' : '#fff'} opacity={0.85}>{nfc(size)}</text>}</g>
+  return <g><rect x={x} y={y} width={width} height={height} fill={fill} stroke="#fff" strokeWidth={2} rx={3}><title>{`${name} · ${nfc(size)}`}</title></rect>{fits && <text stroke="none" x={x + 8} y={y + 18} fontSize={11.5} fill={fill === '#74CAFA' ? '#14183A' : '#fff'}>{label}</text>}{two && <text stroke="none" x={x + 8} y={y + 34} fontSize={11} fill={fill === '#74CAFA' ? '#14183A' : '#fff'} opacity={0.85}>{nfc(size)}</text>}</g>
 }
 
 /* ---------- Multi-channel ---------- */
