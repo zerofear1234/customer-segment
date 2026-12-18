@@ -7,7 +7,7 @@ import '@xyflow/react/dist/style.css'
 import './index.css'
 import App from './App'
 
-const font = 'Inter, "VNM Std", system-ui, -apple-system, "Segoe UI", sans-serif'
+const font = '"VNM Std", system-ui, -apple-system, "Segoe UI", sans-serif'
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

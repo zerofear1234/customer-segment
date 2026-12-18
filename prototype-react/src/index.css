@@ -5,7 +5,7 @@
 :root{--blue:#0213B0;--ink:#14183A;--ink2:#4A5073;--ink3:#6B7192;--line:#DDE3F3;--bg:#FFFFF1;--tint:#E2EEFB;--sunken:#F5F7FD;
   --ok:#458C4A;--warn:#F17641;--bad:#B73B1D;--wait:#E0B800}
 html,body,#root{height:100%}
-body{margin:0;background:var(--bg);font-family:Inter,"VNM Std",system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);font-family:"VNM Std",system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
 .h1{font-family:"VNM Display","VNM Std",sans-serif;font-weight:700;font-size:26px;line-height:1.2;color:var(--blue);margin:0;letter-spacing:.01em}
 .meta{display:flex;flex-wrap:wrap;gap:4px 22px;color:var(--ink2);font-size:13px;margin-top:8px}
 .meta b{color:var(--ink);font-weight:500}
