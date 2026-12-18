@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VNM Customer Segmentation · Page setup</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="flows.css" rel="stylesheet">
+</head>
+<!-- ## **CẬP NHẬT HIỆN TẠI (schedule) — thay thế các đoạn cũ bên dưới:** | ## - Không còn `configs.allow_schedule` trên page; page không còn type On-demand/Scheduled. | ## - Schedule được chọn **lúc tạo segment**: request `POST /segments` có `is_schedule` + `cron` (cron bắt buộc khi `is_schedule=true`, bị từ chối khi `false`). Không có endpoint đổi `is_schedule` của segment đã tạo. | ## - Static/scheduled segment đều có thể nằm trên cùng một page; mọi ràng (remove source/reuse/output, DRAFT/INACTIVE) dựa trên **segment/schedule thực tế**, không dựa trên page type. | ## - Template được phép trên mọi page; scheduled page reject template và immutability `allow_schedule` đã bị bỏ. |  |  -->
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+    </marker>
+    <marker id="arr-r" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="frame">
+  <nav class="nav">
+    <a href="index.html">Index</a>
+    <a href="business-flow.html">Business flow</a>
+    <a href="technical-flow.html">Technical</a>
+    <a href="entity-relationships.html">Entity relationships</a>
+    <a href="admin-setup.html">Admin setup</a>
+    <a href="output-setup.html">Output setup</a>
+    <a class="on" href="page-setup.html">Page setup</a>
+    <a href="entity-update-guards.html">Entity update guards</a>
+    <a href="segment-run-schedule.html">Segment run and schedule</a>
+  </nav>
+
+  <p class="eyebrow">Flows · VNM Customer Segmentation</p>
+  <h1>Page setup</h1>
+
+  <div class="legend">
+    <span>PostgreSQL record / step</span>
+    <span class="k-ac">Key step</span>
+  </div>
+
+  <section>
+    <h2>1 · Page settings</h2>
+    <svg class="flow" viewBox="0 0 1200 520" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Page settings graph">
+      <rect class="na" x="480" y="210" width="240" height="100" rx="6"/>
+      <text class="ti" x="492" y="238">Page</text>
+      <text class="su" x="492" y="258">segment_pages</text>
+      <text class="su" x="492" y="274">one name per namespace</text>
+
+      <rect class="n" x="20" y="72" width="300" height="76" rx="6"/>
+      <text class="ti" x="32" y="96">Connection</text>
+      <text class="su" x="32" y="114">one ClickHouse connection</text>
+      <text class="su" x="32" y="130">cannot change after creation</text>
+
+      <rect class="n" x="20" y="172" width="300" height="76" rx="6"/>
+      <text class="ti" x="32" y="196">Sources</text>
+      <text class="su" x="32" y="214">sources of that connection, one to publish</text>
+      <text class="su" x="32" y="230">locked while a schedule or template uses it</text>
+
+      <rect class="n" x="20" y="272" width="300" height="76" rx="6"/>
+      <text class="ti" x="32" y="296">Namespace</text>
+      <text class="su" x="32" y="314">one per page, fixed after creation</text>
+      <text class="su" x="32" y="330">keys come from the connection</text>
+
+      <rect class="n" x="20" y="372" width="300" height="76" rx="6"/>
+      <text class="ti" x="32" y="396">Outputs</text>
+      <text class="su" x="32" y="414">Kafka outputs of the tenant</text>
+      <text class="su" x="32" y="430">required always run, optional picked</text>
+
+      <rect class="n" x="880" y="22" width="300" height="76" rx="6"/>
+      <text class="ti" x="892" y="46">Page name</text>
+      <text class="su" x="892" y="64">letters, digits, _ and -, max 255</text>
+      <text class="su" x="892" y="80">unique among non-INACTIVE pages</text>
+
+      <rect class="n" x="880" y="122" width="300" height="76" rx="6"/>
+      <text class="ti" x="892" y="146">Template</text>
+      <text class="su" x="892" y="164">zero or more, prefill sample only</text>
+      <text class="su" x="892" y="180">any page, edited in place</text>
+
+      <rect class="n" x="880" y="222" width="300" height="76" rx="6"/>
+      <text class="ti" x="892" y="246">Reuse segments</text>
+      <text class="su" x="892" y="264">static (is_schedule=false), ACTIVE</text>
+      <text class="su" x="892" y="280">same page, namespace and key type</text>
+
+      <rect class="n" x="880" y="322" width="300" height="76" rx="6"/>
+      <text class="ti" x="892" y="346">Permissions</text>
+      <text class="su" x="892" y="364">users allowed to use the page</text>
+      <text class="su" x="892" y="380">admins see every ACTIVE page</text>
+
+      <rect class="n" x="880" y="422" width="300" height="76" rx="6"/>
+      <text class="ti" x="892" y="446">Status</text>
+      <text class="su" x="892" y="464">DRAFT, ACTIVE or INACTIVE</text>
+      <text class="su" x="892" y="480">DRAFT or ACTIVE at create</text>
+
+      <path class="ar" d="M320 110 H400 V260 H478"/>
+      <path class="ln" d="M320 210 H400 V260 H476"/>
+      <path class="ln" d="M320 310 H400 V260 H476"/>
+      <path class="ln" d="M320 410 H400 V260 H476"/>
+
+      <path class="ar" d="M720 260 H800 V60 H878"/>
+      <path class="ar" d="M720 260 H800 V160 H878"/>
+      <path class="ar" d="M720 260 H878"/>
+      <path class="ar" d="M720 260 H800 V360 H878"/>
+      <path class="ar" d="M720 260 H800 V460 H878"/>
+    </svg>
+  </section>
+
+  <section>
+    <h2>2 · Create page</h2>
+    <svg class="flow" viewBox="0 0 1510 500" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Create page">
+      <rect class="n" x="20" y="182" width="180" height="76" rx="6"/>
+      <text class="ti" x="32" y="206">1 · Namespace</text>
+      <text class="su" x="32" y="224">namespace and ClickHouse</text>
+      <text class="su" x="32" y="240">connection, fixed later</text>
+
+      <rect class="n" x="245" y="82" width="180" height="76" rx="6"/>
+      <text class="ti" x="257" y="106">2a · Page name</text>
+      <text class="su" x="257" y="124">letters, digits, _ and -</text>
+      <text class="su" x="257" y="140">unique in the namespace</text>
+
+      <rect class="n" x="245" y="282" width="180" height="76" rx="6"/>
+      <text class="ti" x="257" y="306">2b · Status</text>
+      <text class="su" x="257" y="324">DRAFT, set by the wizard</text>
+      <text class="su" x="257" y="340">or ACTIVE (needs a source)</text>
+
+      <rect class="n" x="470" y="182" width="180" height="76" rx="6"/>
+      <text class="ti" x="482" y="206">3 · Create page</text>
+      <text class="su" x="482" y="224">POST /pages</text>
+      <text class="su" x="482" y="240">writes the page row</text>
+
+      <rect class="n" x="845" y="82" width="180" height="76" rx="6"/>
+      <text class="ti" x="857" y="106">4a · Sources</text>
+      <text class="su" x="857" y="124">Source tab, after create</text>
+      <text class="su" x="857" y="140">at least one to publish</text>
+
+      <rect class="n" x="845" y="282" width="180" height="76" rx="6"/>
+      <text class="ti" x="857" y="306">4b · Users</text>
+      <text class="su" x="857" y="324">Permission tab, after create</text>
+      <text class="su" x="857" y="340">users who can use the page</text>
+
+      <rect class="n" x="1070" y="182" width="180" height="76" rx="6"/>
+      <text class="ti" x="1082" y="206">5 · Outputs</text>
+      <text class="su" x="1082" y="224">Output tab, after create</text>
+      <text class="su" x="1082" y="240">required or optional</text>
+
+      <rect class="na" x="1295" y="182" width="180" height="76" rx="6"/>
+      <text class="ti" x="1307" y="206">6 · Activate page</text>
+      <text class="su" x="1307" y="224">PATCH /pages/{id}</text>
+      <text class="su" x="1307" y="240">status ACTIVE</text>
+
+      <path class="ar" d="M200 220 H222 V120 H243"/>
+      <path class="ar" d="M200 220 H222 V320 H243"/>
+      <path class="ar" d="M425 120 H447 V220 H468"/>
+      <path class="ln" d="M425 320 H447 V220 H466"/>
+      <path class="ar" d="M650 220 H748 V120 H843"/>
+      <path class="ln" d="M650 220 H748 V320 H843"/>
+      <path class="ar" d="M1025 120 H1047 V220 H1068"/>
+      <path class="ln" d="M1025 320 H1047 V220 H1066"/>
+      <path class="ar" d="M1250 220 H1293"/>
+
+      <text class="note md" x="25" y="416">The wizard sends only name, namespace, connection and status DRAFT. Sources, users and outputs are added afterwards on the page tabs.</text>
+      <text class="note md" x="25" y="438">Templates are not part of page creation. Add them on the Template tab; each one only prefills the segment builder.</text>
+      <text class="note md" x="25" y="460">Outputs are required or optional. Required outputs run on every build; optional ones are picked when a segment is created.</text>
+      <text class="note md" x="25" y="482">Activation (PATCH /pages/{id}, status ACTIVE) needs at least one source. Reusable segments are the page's own static, ACTIVE segments.</text>
+    </svg>
+  </section>
+
+  <section>
+    <h2>3 · What the server checks</h2>
+    <svg class="flow" viewBox="0 0 1660 550" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Create page swimlane">
+      <rect class="lane" x="0" y="20" width="1660" height="130"/>
+      <rect class="lane alt" x="0" y="150" width="1660" height="130"/>
+      <rect class="lane" x="0" y="280" width="1660" height="130"/>
+      <rect class="lanehead" x="0" y="20" width="110" height="390"/>
+      <line class="lanesep" x1="0" y1="150" x2="110" y2="150"/>
+      <line class="lanesep" x1="0" y1="280" x2="110" y2="280"/>
+
+      <text class="ti" x="12" y="82">Admin</text>
+      <text class="su" x="12" y="98">browser UI</text>
+      <text class="ti" x="12" y="212">API</text>
+      <text class="su" x="12" y="228">FastAPI</text>
+      <text class="ti" x="12" y="342">PostgreSQL</text>
+      <text class="su" x="12" y="358">metadata</text>
+
+      <rect class="n" x="130" y="53" width="170" height="64" rx="6"/>
+      <text class="ti" x="140" y="75">1 · Create page</text>
+      <text class="su" x="140" y="91">namespace, connection,</text>
+      <text class="su" x="140" y="105">name, status (UI: DRAFT)</text>
+
+      <rect class="na" x="350" y="183" width="170" height="64" rx="6"/>
+      <text class="ti" x="360" y="205">2 · Check scope</text>
+      <text class="su" x="360" y="221">namespace is ACTIVE,</text>
+      <text class="su" x="360" y="235">connection is queryable</text>
+
+      <rect class="na" x="570" y="183" width="170" height="64" rx="6"/>
+      <text class="ti" x="580" y="205">3 · Check sources</text>
+      <text class="su" x="580" y="221">sources ACTIVE, on the conn,</text>
+      <text class="su" x="580" y="235">key mapping in namespace</text>
+
+      <rect class="na" x="790" y="183" width="170" height="64" rx="6"/>
+      <text class="ti" x="800" y="205">4 · Check outputs</text>
+      <text class="su" x="800" y="221">outputs exist and are ACTIVE,</text>
+      <text class="su" x="800" y="235">permission users exist</text>
+
+      <rect class="na" x="1010" y="183" width="170" height="64" rx="6"/>
+      <text class="ti" x="1020" y="205">5 · Insert page</text>
+      <text class="su" x="1020" y="221">INSERT segment_pages</text>
+      <text class="su" x="1020" y="235">duplicate name: 409</text>
+
+      <rect class="na" x="1230" y="183" width="170" height="64" rx="6"/>
+      <text class="ti" x="1240" y="205">6 · Save links</text>
+      <text class="su" x="1240" y="221">page sources, outputs, users</text>
+      <text class="su" x="1240" y="235">in the same transaction</text>
+
+      <rect class="n" x="1450" y="313" width="170" height="64" rx="6"/>
+      <text class="ti" x="1460" y="335">7 · Commit</text>
+      <text class="su" x="1460" y="351">page and links saved</text>
+      <text class="su" x="1460" y="365">201 with the new page</text>
+
+      <path class="ar" d="M300 85 H325 V215 H348"/>
+      <path class="ar" d="M520 215 H568"/>
+      <path class="ar" d="M740 215 H788"/>
+      <path class="ar" d="M960 215 H1008"/>
+      <path class="ar" d="M1180 215 H1228"/>
+      <path class="ar" d="M1400 215 H1425 V345 H1448"/>
+
+      <text class="note lg" x="28" y="450">The input is checked first: a page name of 1 to 255 letters, digits, _ or -; status DRAFT or ACTIVE; ACTIVE needs at least one source.</text>
+      <text class="note lg" x="28" y="474">A missing or inactive namespace returns 404. A connection that is not queryable, or a missing or inactive source, output or user, returns 400.</text>
+      <text class="note lg" x="28" y="498">A page name already used by a non-INACTIVE page in the namespace returns 409.</text>
+      <text class="note lg" x="28" y="522">PATCH /pages/{id} changes the status. DRAFT is blocked while a schedule is ACTIVE; INACTIVE is blocked while a schedule is not INACTIVE or a static segment is ACTIVE.</text>
+    </svg>
+  </section>
+
+</div>
+<script src="flows.js"></script>
+</body>
+</html>

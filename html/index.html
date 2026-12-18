@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VNM Customer Segmentation · Diagrams</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="flows.css" rel="stylesheet">
+  <style>
+    .lead { font-size: 0.9rem; color: #4f5d75; max-width: 70ch; margin-bottom: 2rem; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem; }
+    .card {
+      display: block;
+      background: #fff;
+      border: 1px solid rgba(45,49,66,0.16);
+      border-radius: 8px;
+      padding: 1.1rem 1.2rem;
+      color: inherit;
+      text-decoration: none;
+      transition: border-color 0.15s;
+    }
+    .card:hover { border-color: #bf4520; }
+    .card .k {
+      font-family: 'Geist Mono', ui-monospace, monospace;
+      font-size: 0.6rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #4f5d75;
+      margin-bottom: 0.4rem;
+    }
+    .card h2 { font-size: 1.2rem; margin-bottom: 0.4rem; }
+    .card p { font-size: 0.8rem; color: #4f5d75; line-height: 1.45; }
+    .card ul { margin: 0.6rem 0 0 1rem; font-size: 0.75rem; color: #4f5d75; line-height: 1.5; }
+  </style>
+</head>
+<!-- ## **CẬP NHẬT HIỆN TẠI (schedule) — thay thế các đoạn cũ bên dưới:** | ## - Không còn `configs.allow_schedule` trên page; page không còn type On-demand/Scheduled. | ## - Schedule được chọn **lúc tạo segment**: request `POST /segments` có `is_schedule` + `cron` (cron bắt buộc khi `is_schedule=true`, bị từ chối khi `false`). Không có endpoint đổi `is_schedule` của segment đã tạo. | ## - Static/scheduled segment đều có thể nằm trên cùng một page; mọi ràng (remove source/reuse/output, DRAFT/INACTIVE) dựa trên **segment/schedule thực tế**, không dựa trên page type. | ## - Template được phép trên mọi page; scheduled page reject template và immutability `allow_schedule` đã bị bỏ. |  |  -->
+<body>
+<div class="frame">
+  <nav class="nav">
+    <a class="on" href="index.html">Index</a>
+    <a href="business-flow.html">Business flow</a>
+    <a href="technical-flow.html">Technical</a>
+    <a href="entity-relationships.html">Entity relationships</a>
+    <a href="admin-setup.html">Admin setup</a>
+    <a href="output-setup.html">Output setup</a>
+    <a href="page-setup.html">Page setup</a>
+    <a href="entity-update-guards.html">Entity update guards</a>
+    <a href="segment-run-schedule.html">Segment run and schedule</a>
+  </nav>
+
+  <p class="eyebrow">VNM Customer Segmentation</p>
+  <h1>Diagrams</h1>
+  <p class="lead">Domain model and the main flows of the platform. Each page is a standalone diagram. Open the one that matches the question you have.</p>
+
+  <div class="cards">
+    <a class="card" href="business-flow.html">
+      <p class="k">Overview</p>
+      <h2>Business flow</h2>
+      <p>From platform setup to segments delivered to Kafka, and who does each step.</p>
+      <ul>
+        <li>Admin setup, then segment building and preview</li>
+        <li>System run, outputs and Kafka delivery</li>
+        <li>History, schedules and business rules</li>
+      </ul>
+    </a>
+
+    <a class="card" href="technical-flow.html">
+      <p class="k">Segment</p>
+      <h2>Technical flow</h2>
+      <p>Creating a segment, from the preview bitmap to the Kafka output.</p>
+      <ul>
+        <li>Preview bitmap in ClickHouse, copied into the segment version</li>
+        <li>Key changes, key lists and bitmaps in the Kafka message</li>
+        <li>Task rows for the build and for each output</li>
+      </ul>
+    </a>
+
+    <a class="card" href="entity-relationships.html">
+      <p class="k">Data model</p>
+      <h2>Entity relationships</h2>
+      <p>PostgreSQL entities and ClickHouse tables, and how they relate.</p>
+      <ul>
+        <li>Namespace, Connection, Source, Output, Page</li>
+        <li>Segment, Task, Schedule</li>
+        <li>PreviewTable, KeysTable, KeyChangesTable</li>
+      </ul>
+    </a>
+
+    <a class="card" href="admin-setup.html">
+      <p class="k">Admin</p>
+      <h2>Admin setup</h2>
+      <p>The order an admin configures things before users can build a segment.</p>
+      <ul>
+        <li>Namespace → Connection → Source and Output</li>
+        <li>Page, activation, user permissions</li>
+      </ul>
+    </a>
+
+    <a class="card" href="output-setup.html">
+      <p class="k">Admin</p>
+      <h2>Output setup</h2>
+      <p>How an admin creates a Kafka output, its Kafka key and its message template.</p>
+      <ul>
+        <li>Create output flow</li>
+        <li>Kafka key modes</li>
+        <li>Message template variables</li>
+      </ul>
+    </a>
+
+    <a class="card" href="page-setup.html">
+      <p class="k">Admin</p>
+      <h2>Page setup</h2>
+      <p>How an admin creates a page and what the server checks before it goes ACTIVE.</p>
+      <ul>
+        <li>Page settings graph</li>
+        <li>Create page flow</li>
+        <li>What the server checks on create</li>
+      </ul>
+    </a>
+
+    <a class="card" href="entity-update-guards.html">
+      <p class="k">Admin</p>
+      <h2>Entity update guards</h2>
+      <p>What blocks a delete on each entity, and what blocks a page from going INACTIVE.</p>
+      <ul>
+        <li>Delete checks for namespace, connection, source, output, user</li>
+        <li>Page: no delete, INACTIVE is blocked by live schedules</li>
+      </ul>
+    </a>
+
+    <a class="card" href="segment-run-schedule.html">
+      <p class="k">Segment</p>
+      <h2>Segment run and schedule</h2>
+      <p>From creating a segment to the Kafka output, for one-time and scheduled segments.</p>
+      <ul>
+        <li>Segment new, build, preview, run build and output tasks, task detail</li>
+        <li>Schedule states and changes</li>
+      </ul>
+    </a>
+  </div>
+</div>
+</body>
+</html>

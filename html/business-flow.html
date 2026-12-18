@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VNM Customer Segmentation · Business flow</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="flows.css" rel="stylesheet">
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+    </marker>
+    <marker id="arr-r" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="frame">
+  <nav class="nav">
+    <a href="index.html">Index</a>
+    <a class="on" href="business-flow.html">Business flow</a>
+    <a href="technical-flow.html">Technical</a>
+    <a href="entity-relationships.html">Entity relationships</a>
+    <a href="admin-setup.html">Admin setup</a>
+    <a href="output-setup.html">Output setup</a>
+    <a href="page-setup.html">Page setup</a>
+    <a href="entity-update-guards.html">Entity update guards</a>
+    <a href="segment-run-schedule.html">Segment run and schedule</a>
+  </nav>
+
+  <p class="eyebrow">Flows · VNM Customer Segmentation</p>
+  <h1>Business flow</h1>
+
+  <div class="legend">
+    <span>Admin or user step</span>
+    <span class="k-ch">BU or DA step</span>
+    <span class="k-ac">Kafka output</span>
+  </div>
+
+  <section>
+    <h2>1 · Team flow, from page setup to data sent</h2>
+    <svg class="flow" viewBox="0 0 1300 830" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Team flow from page setup to data sent to Kafka, by role: Admin, BU, DA and User">
+      <rect class="lane" x="0" y="60" width="325" height="684"/>
+      <rect class="lane alt" x="325" y="60" width="325" height="684"/>
+      <rect class="lane" x="650" y="60" width="325" height="684"/>
+      <rect class="lane alt" x="975" y="60" width="325" height="684"/>
+      <rect class="lanehead" x="0" y="20" width="325" height="40"/>
+      <rect class="lanehead" x="325" y="20" width="325" height="40"/>
+      <rect class="lanehead" x="650" y="20" width="325" height="40"/>
+      <rect class="lanehead" x="975" y="20" width="325" height="40"/>
+      <line class="lanesep" x1="325" y1="20" x2="325" y2="744"/>
+      <line class="lanesep" x1="650" y1="20" x2="650" y2="744"/>
+      <line class="lanesep" x1="975" y1="20" x2="975" y2="744"/>
+
+      <text class="ti" x="14" y="46">Admin</text>
+      <text class="ti" x="339" y="46">BU (business unit)</text>
+      <text class="ti" x="664" y="46">DA (data analyst)</text>
+      <text class="ti" x="989" y="46">User</text>
+
+      <rect class="n" x="32" y="84" width="261" height="52" rx="6"/>
+      <text class="ti" x="44" y="105">1 · Create a page per team</text>
+      <text class="su" x="44" y="121">one page for each team:</text>
+      <text class="su" x="44" y="133">CRM, D2C, B2C</text>
+
+      <rect class="nb" x="357" y="158" width="261" height="52" rx="6"/>
+      <text class="ti" x="369" y="179">2 · Send requests and schemes</text>
+      <text class="su" x="369" y="195">what each team needs to segment,</text>
+      <text class="su" x="369" y="207">sent to the DA team</text>
+
+      <rect class="nb" x="682" y="232" width="261" height="52" rx="6"/>
+      <text class="ti" x="694" y="253">3 · Build the model</text>
+      <text class="su" x="694" y="269">DA turns the request into a</text>
+      <text class="su" x="694" y="281">model on the ClickHouse data</text>
+
+      <rect class="nb" x="682" y="306" width="261" height="52" rx="6"/>
+      <text class="ti" x="694" y="327">4 · Create the source</text>
+      <text class="su" x="694" y="343">register the table and its</text>
+      <text class="su" x="694" y="355">fields: KEY, DIMENSION, MEASURE</text>
+
+      <rect class="nb" x="682" y="380" width="261" height="52" rx="6"/>
+      <text class="ti" x="694" y="401">5 · Add the source to the page</text>
+      <text class="su" x="694" y="417">the source becomes available</text>
+      <text class="su" x="694" y="429">to the users of that page</text>
+
+      <rect class="n" x="32" y="454" width="261" height="52" rx="6"/>
+      <text class="ti" x="44" y="475">6 · Admin grants page access</text>
+      <text class="su" x="44" y="491">add named users on the page</text>
+      <text class="su" x="44" y="503">Permission tab</text>
+
+      <rect class="n" x="32" y="528" width="261" height="52" rx="6"/>
+      <text class="ti" x="44" y="549">7 · Create outputs</text>
+      <text class="su" x="44" y="565">one Kafka output per consumer,</text>
+      <text class="su" x="44" y="577">e.g. PMC, and other teams</text>
+
+      <rect class="n" x="1007" y="602" width="261" height="52" rx="6"/>
+      <text class="ti" x="1019" y="623">8 · Create the segment</text>
+      <text class="su" x="1019" y="639">on a page the user can access,</text>
+      <text class="su" x="1019" y="651">with name and optional outputs</text>
+
+      <rect class="na" x="1007" y="676" width="261" height="52" rx="6"/>
+      <text class="ti" x="1019" y="697">9 · Send data</text>
+      <text class="su" x="1019" y="713">the build runs and the chosen</text>
+      <text class="su" x="1019" y="725">outputs send the keys to Kafka</text>
+
+      <path class="ar" d="M293 110 H309 V184 H357"/>
+      <path class="ar" d="M618 184 H634 V258 H682"/>
+      <path class="ar" d="M812.5 284 V306"/>
+      <path class="ar" d="M812.5 358 V380"/>
+      <path class="ar" d="M812.5 432 V443 H162.5 V454"/>
+      <path class="ar" d="M162.5 506 V528"/>
+      <path class="ar" d="M162.5 580 V591 H1137.5 V602"/>
+      <path class="ar" d="M1137.5 654 V676"/>
+
+      <text class="note lg" x="28" y="772">Steps 1 to 7 set up the platform per team: pages, DA work, access and outputs. Steps 8 and 9 repeat for every segment.</text>
+      <text class="note lg" x="28" y="794">A user can only build on an ACTIVE page they have been granted access to (step 6). Preview is required before create.</text>
+      <text class="note lg" x="28" y="816">Required outputs run after every build; optional outputs are chosen when the segment is created (step 8).</text>
+    </svg>
+  </section>
+
+  <section>
+    <h2>2 · Business rules</h2>
+    <table class="rules">
+      <thead>
+        <tr><th>Area</th><th>Rule</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>Namespace</td><td>Code is uppercase and unique per tenant, and cannot change after create. Delete is blocked while a page (not INACTIVE) or an ACTIVE source key mapping uses it.</td></tr>
+        <tr><td>Connection</td><td>The type cannot change. ClickHouse connections must point to a key mapping table; segment tables are created if missing. Delete is blocked while sources, outputs, pages or schedules still use it.</td></tr>
+        <tr><td>Source</td><td>One ClickHouse table on one connection. Database, table and connection are fixed after create. A page can only use sources on its own connection.</td></tr>
+        <tr><td>Output</td><td>Kafka only. Delete is blocked while a page that is not INACTIVE uses it.</td></tr>
+        <tr><td>Page</td><td>Namespace and connection are fixed. Users see only ACTIVE pages they can access. A page cannot be set INACTIVE while a schedule is not INACTIVE or a static segment on it is ACTIVE.</td></tr>
+        <tr><td>Segment</td><td>Name uses letters, digits, _ and - only. Preview comes first and expires after 30 minutes. The payload cannot be edited after create; clone it from History instead. Only the output list of a scheduled segment can change later.</td></tr>
+        <tr><td>Reuse</td><td>Only static (not scheduled) segments can be reused, and only on the same page with the same namespace and key type.</td></tr>
+        <tr><td>Schedule</td><td>Chosen at create with is_schedule and cron. Setting a schedule to INACTIVE keeps its segment.</td></tr>
+        <tr><td>History</td><td>Admins see all runs; other users see their own. Clone is blocked when the segment is INACTIVE or its page is not ACTIVE in the user's workspace. It opens the builder with the old config, and the user enters a new name.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+</div>
+<script src="flows.js"></script>
+</body>
+</html>

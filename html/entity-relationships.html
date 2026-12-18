@@ -1,0 +1,594 @@
+
+<!-- CẬP NHẬT HIỆN TẠI: is_shared đã bị xoá; is_shared = NOT is_schedule. Static (is_schedule=false) share/reuse được; scheduled (is_schedule=true) không share.
+     Static segment (is_schedule=false) share/reuse được; scheduled (is_schedule=true) không share.
+     Toggle share, Segment Type và PATCH /segments/{id}/sharing (đã xoá) đã bị xoá. -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VNM Customer Segmentation · Entity Relationships</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Geist', system-ui, sans-serif;
+      background: #f5f5f5;
+      color: #2d3142;
+      min-height: 100vh;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+    .frame { max-width: 1260px; width: 100%; }
+    .nav {
+      display: flex;
+      gap: 1.25rem;
+      flex-wrap: wrap;
+      font-family: 'Geist Mono', ui-monospace, monospace;
+      font-size: 0.7rem;
+      margin-bottom: 2rem;
+      padding-bottom: 0.75rem;
+      border-bottom: 1px solid rgba(45,49,66,0.12);
+    }
+    .nav a { color: #4f5d75; text-decoration: none; }
+    .nav a:hover { color: #2e5aa8; }
+    .nav a.on { color: #bf4520; font-weight: 600; }
+    .eyebrow {
+      font-family: 'Geist Mono', ui-monospace, monospace;
+      font-size: 0.65rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: #4f5d75;
+      margin-bottom: 0.5rem;
+    }
+    h1 {
+      font-family: 'Instrument Serif', serif;
+      font-size: clamp(1.4rem, 2vw + 0.5rem, 1.9rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      color: #2d3142;
+      margin-bottom: 1.5rem;
+    }
+    svg { width: 100%; display: block; }
+    .legend {
+      display: flex;
+      gap: 1.5rem;
+      flex-wrap: wrap;
+      align-items: center;
+      font-family: 'Geist Mono', ui-monospace, monospace;
+      font-size: 0.65rem;
+      color: #4f5d75;
+      margin-bottom: 2.5rem;
+    }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i {
+      display: inline-block;
+      width: 12px;
+      height: 10px;
+      border-radius: 2px;
+      border: 1px solid #2d3142;
+      background: #fff;
+    }
+    .legend i.focal { border-color: #bf4520; border-width: 1.5px; background: rgba(191,69,32,0.08); }
+    .legend i.auth { border-color: rgba(45,49,66,0.28); border-style: dashed; background: rgba(45,49,66,0.02); }
+    .legend em { color: #2e5aa8; font-style: normal; }
+    .legend svg { width: 28px; height: 10px; display: inline-block; }
+  </style>
+</head>
+<!-- ## **CẬP NHẬT HIỆN TẠI (schedule) — thay thế các đoạn cũ bên dưới:** | ## - Không còn `configs.allow_schedule` trên page; page không còn type On-demand/Scheduled. | ## - Schedule được chọn **lúc tạo segment**: request `POST /segments` có `is_schedule` + `cron` (cron bắt buộc khi `is_schedule=true`, bị từ chối khi `false`). Không có endpoint đổi `is_schedule` của segment đã tạo. | ## - Static/scheduled segment đều có thể nằm trên cùng một page; mọi ràng (remove source/reuse/output, DRAFT/INACTIVE) dựa trên **segment/schedule thực tế**, không dựa trên page type. | ## - Template được phép trên mọi page; scheduled page reject template và immutability `allow_schedule` đã bị bỏ. |  |  -->
+<body>
+<div class="frame">
+  <nav class="nav">
+    <a href="index.html">Index</a>
+    <a href="business-flow.html">Business flow</a>
+    <a href="technical-flow.html">Technical</a>
+    <a class="on" href="entity-relationships.html">Entity relationships</a>
+    <a href="admin-setup.html">Admin setup</a>
+    <a href="output-setup.html">Output setup</a>
+    <a href="page-setup.html">Page setup</a>
+    <a href="entity-update-guards.html">Entity update guards</a>
+    <a href="segment-run-schedule.html">Segment run and schedule</a>
+  </nav>
+  <p class="eyebrow">Domain Model · VNM Customer Segmentation</p>
+  <h1>Entity relationships</h1>
+
+  <div class="legend">
+    <span><i class="focal"></i>Aggregate / focal</span>
+    <span><i></i>PG entity</span>
+    <span><i class="auth"></i>Auth (no FK)</span>
+    <span>
+      <svg viewBox="0 0 28 10"><line x1="0" y1="5" x2="22" y2="5" stroke="#bf4520" stroke-width="1.5"/><polygon points="20,1.5 27,5 20,8.5" fill="#bf4520"/></svg>
+      1:N (checked in service)
+    </span>
+    <span>
+      <svg viewBox="0 0 28 10"><line x1="0" y1="5" x2="22" y2="5" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3"/><polygon points="20,1.5 27,5 20,8.5" fill="#4f5d75"/></svg>
+      N:N join table / 0..1
+    </span>
+    <span>
+      <svg viewBox="0 0 28 10"><line x1="0" y1="5" x2="22" y2="5" stroke="#2e5aa8" stroke-width="1.2"/><polygon points="20,1.5 27,5 20,8.5" fill="#2e5aa8"/></svg>
+      <em>Cross-system (PG → CH)</em>
+    </span>
+  </div>
+
+  <!--
+    Layout (PostgreSQL zone x=10..760):
+
+      y=90   Namespace (cx=280) ← above Connection
+      y=230  Connection (cx=280)
+      y=410  Output (cx=100, left −180px)   Source (cx=460, right +180px)   Field (cx=640)
+      y=550  User        Page [focal] (cx=290)
+      y=730  Segment [focal aggregate] (cx=290, below Page)
+      y=880  Task (x=190)   Schedule (x=380)
+
+    ClickHouse zone x=790..1200
+  -->
+  <svg viewBox="0 0 1220 1120" xmlns="http://www.w3.org/2000/svg"
+       role="img" aria-labelledby="er-title er-desc">
+    <title id="er-title">VNM Customer Segmentation · Entity Relationships</title>
+    <desc id="er-desc">Funnel shape: Namespace above Connection; Connection branches symmetrically to Output (left) and Source (right); Field is to the right of Source; Output and Source funnel into Page; Page flows down to Segment; Segment has Task, Schedule and writes to ClickHouse.</desc>
+
+    <defs>
+      <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse">
+        <circle cx="1" cy="1" r="0.9" fill="rgba(45,49,66,0.10)"/>
+      </pattern>
+      <marker id="arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+        <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+      </marker>
+      <marker id="arr-a" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+        <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+      </marker>
+      <marker id="arr-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+        <polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/>
+      </marker>
+    </defs>
+
+    <rect width="100%" height="100%" fill="#f5f5f5"/>
+    <rect width="100%" height="100%" fill="url(#dots)" opacity="0.5"/>
+
+    <!-- ══ ZONE RECTS ════════════════════════════════════════════ -->
+    <rect x="10" y="50" width="750" height="1052" rx="8"
+          fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.18)"
+          stroke-dasharray="4,4" stroke-width="1"/>
+    <text x="750" y="68" fill="#4f5d75" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="end" letter-spacing="0.18em">POSTGRESQL — metadata &amp; config</text>
+
+    <rect x="790" y="50" width="410" height="1052" rx="8"
+          fill="rgba(46,90,168,0.03)" stroke="rgba(46,90,168,0.22)"
+          stroke-dasharray="4,4" stroke-width="1"/>
+    <text x="802" y="68" fill="#2e5aa8" font-size="8" font-family="'Geist Mono',monospace"
+          letter-spacing="0.18em">CLICKHOUSE — segment data store</text>
+
+    <!-- ══ LINES (before boxes) ══════════════════════════════════ -->
+
+    <!-- Namespace ↔ Connection  key mapping  short dashed vertical x=280 -->
+    <line x1="280" y1="198" x2="280" y2="228"
+          stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3"/>
+    <rect x="286" y="206" width="48" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="310" y="216" fill="#4f5d75" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle" letter-spacing="0.06em">KEY MAP</text>
+    <rect x="340" y="206" width="118" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="399" y="216" fill="#4f5d75" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle">segment_namespace_keys</text>
+
+    <!-- Connection → Output  1:N  left branch  (exit cx-40=240) -->
+    <path d="M 240,378 V 388 Q 240,400 228,400 H 112 Q 100,400 100,412 V 438"
+          fill="none" stroke="#4f5d75" stroke-width="1" marker-end="url(#arr)"/>
+    <rect x="221" y="380" width="11" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="227" y="391" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">1</text>
+    <rect x="81"  y="416" width="16" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="89"  y="427" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">N</text>
+
+    <rect x="118" y="386" width="80" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="158" y="396" fill="#4f5d75" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle">segment_outputs</text>
+    <!-- Connection → Source  1:N  right branch  (exit cx+40=320) — symmetric -->
+    <path d="M 320,378 V 388 Q 320,400 332,400 H 448 Q 460,400 460,412 V 438"
+          fill="none" stroke="#4f5d75" stroke-width="1" marker-end="url(#arr)"/>
+    <rect x="301" y="380" width="11" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="307" y="391" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">1</text>
+    <rect x="444" y="416" width="16" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="452" y="427" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">N</text>
+
+    <rect x="340" y="386" width="84" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="382" y="396" fill="#4f5d75" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle">segment_sources</text>
+    <!-- Source → Field  1:N  horizontal (Source.right=540 → Field.left=560) -->
+    <line x1="540" y1="492" x2="598" y2="492"
+          stroke="#4f5d75" stroke-width="1" marker-end="url(#arr)"/>
+    <rect x="543" y="478" width="11" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="549" y="489" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">1</text>
+    <rect x="581" y="478" width="16" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="589" y="489" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">N</text>
+
+    <rect x="534" y="496" width="68" height="12" rx="2" fill="#f5f5f5"/>
+    <text x="568" y="505" fill="#4f5d75" font-size="7" font-family="'Geist Mono',monospace"
+          text-anchor="middle">segment_fields</text>
+    <!-- Output → Page  N:N via segment_page_outputs  dashed, enter Output CENTER BOTTOM (100,518) -->
+    <path d="M 215,606 V 598 Q 215,586 203,586 H 112 Q 100,586 100,574 V 548"
+          fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,3"
+          marker-end="url(#arr)"/>
+    <rect x="197" y="590" width="16" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="205" y="601" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">N</text>
+    <rect x="81" y="554" width="16" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="89" y="565" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">N</text>
+
+    <!-- Source → Page  N:N via segment_page_sources  dashed, enter Source CENTER BOTTOM (460,518) -->
+    <path d="M 360,606 V 598 Q 360,586 372,586 H 448 Q 460,586 460,574 V 548"
+          fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,3"
+          marker-end="url(#arr)"/>
+    <rect x="342" y="590" width="16" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="350" y="601" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">N</text>
+    <rect x="441" y="554" width="16" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="449" y="565" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">N</text>
+
+    <rect x="112" y="572" width="100" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="162" y="582" fill="#4f5d75" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle">segment_page_outputs</text>
+    <rect x="318" y="572" width="100" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="368" y="582" fill="#4f5d75" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle">segment_page_sources</text>
+    <!-- Page → User  N:N PERMISSIONS dashed  horizontal y=634 (User RIGHT of Page) -->
+    <line x1="390" y1="690" x2="468" y2="690"
+          stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,3"
+          marker-end="url(#arr)"/>
+    <rect x="394" y="677" width="16" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="402" y="688" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">N</text>
+    <rect x="448" y="677" width="16" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="456" y="688" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">N</text>
+    <rect x="390" y="662" width="80" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="430" y="672" fill="#4f5d75" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle" letter-spacing="0.06em">PERMISSIONS</text>
+    <text x="431" y="706" fill="#4f5d75" font-size="7" font-family="'Geist Mono',monospace"
+          text-anchor="middle">segment_page_</text>
+    <text x="431" y="715" fill="#4f5d75" font-size="7" font-family="'Geist Mono',monospace"
+          text-anchor="middle">permissions</text>
+
+    <!-- Connection → Page  1:N  straight vertical x=280 (cx)
+         Passes through gap x=180–390 between Output.right=180 and Source.left=380 -->
+    <rect x="286" y="492" width="80" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="326" y="502" fill="#4f5d75" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle">segment_pages</text>
+    <line x1="280" y1="378" x2="280" y2="604"
+          stroke="#4f5d75" stroke-width="1" marker-end="url(#arr)"/>
+    <rect x="261" y="400" width="11" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="267" y="411" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">1</text>
+    <rect x="261" y="586" width="16" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="269" y="597" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">N</text>
+
+    <!-- Namespace → Page  1:N  route LEFT of Output (Output.left=20, route at x=14)
+         Exit Namespace LEFT CENTER (200, 144) → go left to x=14 → down to Page center y=624 → enter Page LEFT CENTER (190, 624) -->
+    <path d="M 200,144 H 26 Q 14,144 14,156 V 668 Q 14,680 26,680 H 188"
+          fill="none" stroke="#4f5d75" stroke-width="1" marker-end="url(#arr)"/>
+    <rect x="181" y="136" width="11" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="187" y="147" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">1</text>
+    <rect x="166" y="672" width="16" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="174" y="683" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">N</text>
+    <rect x="298" y="778" width="62" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="329" y="788" fill="#bf4520" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle">segments</text>
+    <line x1="290" y1="754" x2="290" y2="812"
+          stroke="#bf4520" stroke-width="1.5" marker-end="url(#arr-a)"/>
+    <rect x="271" y="760" width="11" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="277" y="771" fill="#bf4520" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">1</text>
+    <rect x="271" y="792" width="16" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="279" y="803" fill="#bf4520" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">N</text>
+
+    <!-- Segment → Task  1:N  exit Segment cx−40=250, enter Task CENTER TOP (200,880) -->
+    <path d="M 250,942 V 954 Q 250,966 238,966 H 212 Q 200,966 200,978 V 992"
+          fill="none" stroke="#4f5d75" stroke-width="1" marker-end="url(#arr)"/>
+    <rect x="231" y="944" width="11" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="237" y="955" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">1</text>
+    <rect x="181" y="974" width="16" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="189" y="985" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">N</text>
+
+    <rect x="256" y="978" width="70" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="291" y="988" fill="#4f5d75" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle">segment_tasks</text>
+    <!-- Segment → Schedule  1:0..1  exit Segment cx+40=330, enter Schedule CENTER TOP (380,880)  dashed -->
+    <path d="M 330,942 V 954 Q 330,966 342,966 H 368 Q 380,966 380,978 V 992"
+          fill="none" stroke="#4f5d75" stroke-width="1" stroke-dasharray="5,3"
+          marker-end="url(#arr)"/>
+    <rect x="311" y="944" width="11" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="317" y="955" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">1</text>
+    <rect x="392" y="974" width="36" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="410" y="985" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">0..1</text>
+    <rect x="432" y="974" width="92" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="478" y="984" fill="#4f5d75" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle">segment_schedules</text>
+
+    <rect x="476" y="750" width="118" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="535" y="760" fill="#4f5d75" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle">segment_page_templates</text>
+    <rect x="28" y="664" width="76" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="66" y="674" fill="#4f5d75" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle">segment_pages</text>
+    <!-- Page → PageTemplate  1:N  horizontal at y=745 (below User, above Segment) -->
+    <line x1="390" y1="745" x2="628" y2="745"
+          stroke="#4f5d75" stroke-width="1" marker-end="url(#arr)"/>
+    <rect x="394" y="738" width="11" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="400" y="749" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">1</text>
+    <rect x="604" y="738" width="16" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="612" y="749" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace"
+          text-anchor="middle" font-weight="600">N</text>
+
+    <!-- ══ CROSS-SYSTEM LINES ════════════════════════════════════ -->
+
+    <!-- Connection center-right (370,304) → KeyMappingTable center-bottom (990,198)  KEY MAP REF -->
+    <!-- Route: horizontal right at y=304, then up into KeyMappingTable bottom center -->
+    <path d="M 370,304 H 978 Q 990,304 990,292 V 200"
+          fill="none" stroke="#2e5aa8" stroke-width="1" stroke-dasharray="5,3"
+          marker-end="url(#arr-link)"/>
+    <rect x="630" y="287" width="90" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="675" y="297" fill="#2e5aa8" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle" letter-spacing="0.06em">KEY MAP REF</text>
+    <rect x="620" y="308" width="150" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="695" y="318" fill="#2e5aa8" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle">key_mapping_table (configured)</text>
+
+    <!-- Namespace center (280,144) → KeyMappingTable center (990,144)  NAMESPACE SCOPE  direct horizontal -->
+    <line x1="280" y1="144" x2="808" y2="144"
+          stroke="#2e5aa8" stroke-width="1" stroke-dasharray="5,3"
+          marker-end="url(#arr-link)"/>
+    <rect x="490" y="128" width="108" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="544" y="138" fill="#2e5aa8" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle" letter-spacing="0.06em">NAMESPACE SCOPE</text>
+    <rect x="486" y="150" width="116" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="544" y="160" fill="#2e5aa8" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle">key_mapping_table</text>
+
+    <!-- Segment → PreviewTable  from Segment RIGHT CENTER (390,794) → PreviewTable left center (810,948) -->
+    <line x1="390" y1="878" x2="808" y2="878"
+          stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arr-link)"/>
+    <rect x="550" y="862" width="100" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="600" y="872" fill="#2e5aa8" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle" letter-spacing="0.06em">WRITES PREVIEW</text>
+    <rect x="546" y="882" width="118" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="605" y="892" fill="#2e5aa8" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle">segment_preview_cache</text>
+
+    <!-- PreviewTable (top y=730) → KeysTable (bottom y=680)  arrow UP -->
+    <line x1="990" y1="814" x2="990" y2="766"
+          stroke="#2e5aa8" stroke-width="1" marker-end="url(#arr-link)"/>
+    <rect x="996" y="783" width="80" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="1036" y="793" fill="#2e5aa8" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle" letter-spacing="0.06em">WRITES KEYS</text>
+    <rect x="1082" y="783" width="62" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="1113" y="793" fill="#2e5aa8" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle">segment_key</text>
+
+    <!-- KeysTable (top y=532) → KeyChangesTable (bottom y=472)  PRODUCES DELTA  arrow UP -->
+    <line x1="990" y1="616" x2="990" y2="558"
+          stroke="#2e5aa8" stroke-width="1" marker-end="url(#arr-link)"/>
+    <rect x="996" y="580" width="100" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="1046" y="590" fill="#2e5aa8" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle" letter-spacing="0.06em">PRODUCES DELTA</text>
+    <rect x="996" y="598" width="118" height="13" rx="2" fill="#f5f5f5"/>
+    <text x="1055" y="608" fill="#2e5aa8" font-size="8" font-family="'Geist Mono',monospace"
+          text-anchor="middle">segment_key_changes</text>
+
+    <!-- ══ PG ENTITY BOXES ══════════════════════════════════════ -->
+
+    <!-- Namespace  x=200 y=90 w=160 h=108  (cx=280) -->
+    <rect x="200" y="90" width="160" height="108" rx="6" fill="#f5f5f5"/>
+    <rect x="200" y="90" width="160" height="108" rx="6" fill="#fff" stroke="#2d3142" stroke-width="1"/>
+    <rect x="200" y="90"  width="160" height="40" rx="6" fill="rgba(45,49,66,0.04)"/>
+    <rect x="200" y="122" width="160" height="8"  fill="rgba(45,49,66,0.04)"/>
+    <line x1="200" y1="130" x2="360" y2="130" stroke="rgba(45,49,66,0.20)" stroke-width="0.8"/>
+    <text x="212" y="115" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist',sans-serif">Namespace</text>
+    <text x="212" y="150" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">namespace_code</text>
+    <text x="212" y="170" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">keys  (per conn_id)</text>
+    <text x="212" y="190" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">status</text>
+
+    <!-- Connection  x=190 y=230 w=180 h=148  (cx=280) -->
+    <rect x="190" y="230" width="180" height="148" rx="6" fill="#f5f5f5"/>
+    <rect x="190" y="230" width="180" height="148" rx="6" fill="#fff" stroke="#2d3142" stroke-width="1"/>
+    <rect x="190" y="230" width="180" height="40" rx="6" fill="rgba(45,49,66,0.04)"/>
+    <rect x="190" y="262" width="180" height="8"  fill="rgba(45,49,66,0.04)"/>
+    <line x1="190" y1="270" x2="370" y2="270" stroke="rgba(45,49,66,0.20)" stroke-width="0.8"/>
+    <text x="202" y="255" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist',sans-serif">Connection</text>
+    <text x="202" y="290" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">conn_name</text>
+    <text x="202" y="310" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">conn_type</text>
+    <text x="202" y="330" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">host, port</text>
+    <text x="202" y="350" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">metadata  (key mapping)</text>
+    <text x="202" y="370" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">status</text>
+
+<g transform="translate(0,28)">
+    <!-- Output  x=20 y=410 w=160 h=108  (cx=100, left −180 from Connection cx=280) -->
+    <rect x="20" y="410" width="160" height="108" rx="6" fill="#f5f5f5"/>
+    <rect x="20" y="410" width="160" height="108" rx="6" fill="#fff" stroke="#2d3142" stroke-width="1"/>
+    <rect x="20" y="410" width="160" height="40" rx="6" fill="rgba(45,49,66,0.04)"/>
+    <rect x="20" y="442" width="160" height="8"  fill="rgba(45,49,66,0.04)"/>
+    <line x1="20" y1="450" x2="180" y2="450" stroke="rgba(45,49,66,0.20)" stroke-width="0.8"/>
+    <text x="32" y="435" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist',sans-serif">Output</text>
+    <text x="32" y="470" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">→ conn_id</text>
+    <text x="32" y="490" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">output_name</text>
+    <text x="32" y="510" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">output_type, status</text>
+
+    <!-- Source  x=380 y=410 w=160 h=108  (cx=460, right +180 from Connection cx=280) -->
+    <rect x="380" y="410" width="160" height="108" rx="6" fill="#f5f5f5"/>
+    <rect x="380" y="410" width="160" height="108" rx="6" fill="#fff" stroke="#2d3142" stroke-width="1"/>
+    <rect x="380" y="410" width="160" height="40" rx="6" fill="rgba(45,49,66,0.04)"/>
+    <rect x="380" y="442" width="160" height="8"  fill="rgba(45,49,66,0.04)"/>
+    <line x1="380" y1="450" x2="540" y2="450" stroke="rgba(45,49,66,0.20)" stroke-width="0.8"/>
+    <text x="392" y="435" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist',sans-serif">Source</text>
+    <text x="392" y="470" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">→ conn_id</text>
+    <text x="392" y="490" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">source_name</text>
+    <text x="392" y="510" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">table_name</text>
+
+    <!-- Field  x=560 y=410 w=160 h=108  (right of Source, cx=640) -->
+    <rect x="600" y="410" width="150" height="108" rx="6" fill="#f5f5f5"/>
+    <rect x="600" y="410" width="150" height="108" rx="6" fill="#fff" stroke="#2d3142" stroke-width="1"/>
+    <rect x="600" y="410" width="150" height="40" rx="6" fill="rgba(45,49,66,0.04)"/>
+    <rect x="600" y="442" width="150" height="8"  fill="rgba(45,49,66,0.04)"/>
+    <line x1="600" y1="450" x2="750" y2="450" stroke="rgba(45,49,66,0.20)" stroke-width="0.8"/>
+    <text x="612" y="435" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist',sans-serif">Field</text>
+    <text x="612" y="470" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">→ source_id</text>
+    <text x="612" y="490" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">field_name</text>
+    <text x="612" y="510" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">field_role, field_type</text>
+
+</g>
+<g transform="translate(0,56)">
+<g transform="translate(60,0)">
+    <!-- User  x=410 y=550 w=140 h=128  AUTH  (right of Page) -->
+    <rect x="410" y="550" width="140" height="128" rx="6" fill="#f5f5f5"/>
+    <rect x="410" y="550" width="140" height="128" rx="6" fill="rgba(45,49,66,0.02)"
+          stroke="rgba(45,49,66,0.28)" stroke-width="1" stroke-dasharray="4,3"/>
+    <rect x="410" y="550" width="140" height="40" rx="6" fill="rgba(45,49,66,0.04)"/>
+    <rect x="410" y="582" width="140" height="8"  fill="rgba(45,49,66,0.04)"/>
+    <line x1="410" y1="590" x2="550" y2="590" stroke="rgba(45,49,66,0.18)" stroke-width="0.8"/>
+    <text x="422" y="575" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist',sans-serif">User</text>
+    <text x="422" y="610" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">email</text>
+    <text x="422" y="630" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">is_admin</text>
+    <text x="422" y="650" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">permissions</text>
+    <text x="422" y="670" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">status</text>
+
+</g>
+    <!-- Page  x=190 y=550 w=200 h=148  FOCAL  (cx=290) -->
+    <rect x="190" y="550" width="200" height="148" rx="6" fill="#f5f5f5"/>
+    <rect x="190" y="550" width="200" height="148" rx="6" fill="rgba(191,69,32,0.04)" stroke="#bf4520" stroke-width="1"/>
+    <rect x="190" y="550" width="200" height="40" rx="6" fill="rgba(191,69,32,0.10)"/>
+    <rect x="190" y="582" width="200" height="8"  fill="rgba(191,69,32,0.10)"/>
+    <line x1="190" y1="590" x2="390" y2="590" stroke="rgba(191,69,32,0.40)" stroke-width="0.8"/>
+    <text x="202" y="575" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist',sans-serif">Page</text>
+    <text x="202" y="610" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">→ conn_id</text>
+    <text x="202" y="630" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">→ namespace_id</text>
+    <text x="202" y="650" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">page_name</text>
+    <text x="202" y="670" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">page_sources, page_outputs</text>
+    <text x="202" y="690" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">status</text>
+
+</g>
+<g transform="translate(0,84)">
+    <!-- Segment  x=190 y=730 w=200 h=128  FOCAL aggregate  (cx=290, below Page) -->
+    <rect x="190" y="730" width="200" height="128" rx="6" fill="#f5f5f5"/>
+    <rect x="190" y="730" width="200" height="128" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1.5"/>
+    <rect x="190" y="730" width="200" height="40" rx="6" fill="rgba(191,69,32,0.16)"/>
+    <rect x="190" y="762" width="200" height="8"  fill="rgba(191,69,32,0.16)"/>
+    <line x1="190" y1="770" x2="390" y2="770" stroke="rgba(191,69,32,0.50)" stroke-width="0.8"/>
+    <text x="202" y="755" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist',sans-serif">Segment</text>
+    <text x="202" y="790" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">→ page_id</text>
+    <text x="202" y="810" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">segment_name</text>
+    <text x="202" y="830" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">is_schedule, key_type</text>
+    <text x="202" y="850" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">key_count, status</text>
+
+</g>
+<g transform="translate(0,112)">
+    <!-- Task  x=120 y=880 w=160 h=88  (cx=200, symmetric left −90 from Segment cx=290) -->
+    <rect x="120" y="880" width="160" height="88" rx="6" fill="#f5f5f5"/>
+    <rect x="120" y="880" width="160" height="88" rx="6" fill="#fff" stroke="#2d3142" stroke-width="1"/>
+    <rect x="120" y="880" width="160" height="40" rx="6" fill="rgba(45,49,66,0.04)"/>
+    <rect x="120" y="912" width="160" height="8"  fill="rgba(45,49,66,0.04)"/>
+    <line x1="120" y1="920" x2="280" y2="920" stroke="rgba(45,49,66,0.20)" stroke-width="0.8"/>
+    <text x="132" y="905" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist',sans-serif">Task</text>
+    <text x="132" y="940" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">→ segment_id</text>
+    <text x="132" y="960" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">task_type, task_status</text>
+
+    <!-- Schedule  x=300 y=880 w=160 h=88  (cx=380, symmetric right +90 from Segment cx=290) -->
+    <rect x="300" y="880" width="160" height="88" rx="6" fill="#f5f5f5"/>
+    <rect x="300" y="880" width="160" height="88" rx="6" fill="#fff" stroke="#2d3142" stroke-width="1"/>
+    <rect x="300" y="880" width="160" height="40" rx="6" fill="rgba(45,49,66,0.04)"/>
+    <rect x="300" y="912" width="160" height="8"  fill="rgba(45,49,66,0.04)"/>
+    <line x1="300" y1="920" x2="460" y2="920" stroke="rgba(45,49,66,0.20)" stroke-width="0.8"/>
+    <text x="312" y="905" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist',sans-serif">Schedule</text>
+    <text x="312" y="940" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">→ segment_id</text>
+    <text x="312" y="960" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">cron, status</text>
+
+</g>
+
+    <!-- PageTemplate  x=630 y=690 w=126 h=110  (1 Page : N templates, segment_page_templates) -->
+    <rect x="630" y="690" width="126" height="110" rx="6" fill="#f5f5f5"/>
+    <rect x="630" y="690" width="126" height="110" rx="6" fill="#fff" stroke="#2d3142" stroke-width="1"/>
+    <rect x="630" y="690" width="126" height="40" rx="6" fill="rgba(45,49,66,0.04)"/>
+    <rect x="630" y="722" width="126" height="8"  fill="rgba(45,49,66,0.04)"/>
+    <line x1="630" y1="730" x2="756" y2="730" stroke="rgba(45,49,66,0.20)" stroke-width="0.8"/>
+    <text x="642" y="715" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist',sans-serif">PageTemplate</text>
+    <text x="642" y="750" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">→ page_id</text>
+    <text x="642" y="770" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">template_name</text>
+    <text x="642" y="790" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">config, metadata</text>
+
+    <!-- ══ CLICKHOUSE ENTITY BOXES ══════════════════════════════ -->
+
+    <!-- KeyMappingTable  y=90  EXTERNAL TABLE — read by executor at build time to map origin_key → UInt64 -->
+    <rect x="810" y="90"  width="360" height="108" rx="6" fill="#f5f5f5"/>
+    <rect x="810" y="90"  width="360" height="108" rx="6" fill="rgba(45,49,66,0.02)"
+          stroke="rgba(45,49,66,0.28)" stroke-width="1" stroke-dasharray="4,3"/>
+    <rect x="810" y="90"  width="360" height="40" rx="6" fill="rgba(45,49,66,0.04)"/>
+    <rect x="810" y="122" width="360" height="8"  fill="rgba(45,49,66,0.04)"/>
+    <line x1="810" y1="130" x2="1170" y2="130" stroke="rgba(45,49,66,0.18)" stroke-width="0.8"/>
+    <text x="822" y="115" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist',sans-serif">KeyMappingTable</text>
+    <text x="822" y="150" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">tenant, namespace, key_name</text>
+    <text x="822" y="170" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">origin_key  →  incremental_key (UInt64)</text>
+    <text x="822" y="188" fill="#4f5d75" font-size="9" font-family="'Geist Mono',monospace" font-style="italic">Read at build and preview time: origin key → bitmap ID</text>
+
+    <g transform="translate(0,-104)">
+    <!-- KeyChangesTable  y=552  (above KeysTable, 60px gap) -->
+    <rect x="810" y="552" width="360" height="108" rx="6" fill="#f5f5f5"/>
+    <rect x="810" y="552" width="360" height="108" rx="6" fill="rgba(45,49,66,0.04)" stroke="#4f5d75" stroke-width="1"/>
+    <rect x="810" y="552" width="360" height="40" rx="6" fill="rgba(45,49,66,0.07)"/>
+    <rect x="810" y="584" width="360" height="8"  fill="rgba(45,49,66,0.07)"/>
+    <line x1="810" y1="592" x2="1170" y2="592" stroke="rgba(45,49,66,0.22)" stroke-width="0.8"/>
+    <text x="822" y="577" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist',sans-serif">KeyChangesTable</text>
+    <text x="930" y="577" fill="#2e5aa8" font-size="10" font-family="'Geist Mono',monospace">TTL 90 days</text>
+    <text x="822" y="612" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">segment_id, version, build_id</text>
+    <text x="822" y="632" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">added_keys, removed_keys  (bitmaps)</text>
+    <text x="822" y="652" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">added_count, removed_count</text>
+
+    <!-- KeysTable  y=720  (center y=794 = Segment right center, aligned for WRITES KEYS horizontal) -->
+    <rect x="810" y="720" width="360" height="148" rx="6" fill="#f5f5f5"/>
+    <rect x="810" y="720" width="360" height="148" rx="6" fill="rgba(45,49,66,0.04)" stroke="#4f5d75" stroke-width="1"/>
+    <rect x="810" y="720" width="360" height="40" rx="6" fill="rgba(45,49,66,0.07)"/>
+    <rect x="810" y="752" width="360" height="8"  fill="rgba(45,49,66,0.07)"/>
+    <line x1="810" y1="760" x2="1170" y2="760" stroke="rgba(45,49,66,0.22)" stroke-width="0.8"/>
+    <text x="822" y="745" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist',sans-serif">KeysTable</text>
+    <text x="822" y="780" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">segment_id, version</text>
+    <text x="822" y="800" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">final_keys  (AggregateFunction groupBitmap)</text>
+    <text x="822" y="820" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">final_key_count</text>
+    <text x="822" y="840" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">created_at  (partition by YYYYMM)</text>
+
+    </g>
+
+    <g transform="translate(0,84)">
+    <!-- PreviewTable  y=730 h=128  (same row as Segment, center y=794) -->
+    <rect x="810" y="730" width="360" height="128" rx="6" fill="#f5f5f5"/>
+    <rect x="810" y="730" width="360" height="128" rx="6" fill="rgba(45,49,66,0.04)" stroke="#4f5d75" stroke-width="1"/>
+    <rect x="810" y="730" width="360" height="40" rx="6" fill="rgba(45,49,66,0.07)"/>
+    <rect x="810" y="762" width="360" height="8"  fill="rgba(45,49,66,0.07)"/>
+    <line x1="810" y1="770" x2="1170" y2="770" stroke="rgba(45,49,66,0.22)" stroke-width="0.8"/>
+    <text x="822" y="755" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist',sans-serif">PreviewTable</text>
+    <text x="930" y="755" fill="#2e5aa8" font-size="10" font-family="'Geist Mono',monospace">TTL 30 min</text>
+    <text x="822" y="790" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">preview_id, created_by</text>
+    <text x="822" y="810" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">final_keys  (bitmap)</text>
+    <text x="822" y="830" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">final_key_count</text>
+    <text x="822" y="850" fill="#2d3142" font-size="10" font-family="'Geist Mono',monospace">created_at</text>
+
+    </g>
+
+  </svg>
+</div>
+</body>
+</html>

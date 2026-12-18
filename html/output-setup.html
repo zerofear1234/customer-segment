@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VNM Customer Segmentation · Output setup</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="flows.css" rel="stylesheet">
+</head>
+<!-- ## **CẬP NHẬT HIỆN TẠI (schedule) — thay thế các đoạn cũ bên dưới:** | ## - Không còn `configs.allow_schedule` trên page; page không còn type On-demand/Scheduled. | ## - Schedule được chọn **lúc tạo segment**: request `POST /segments` có `is_schedule` + `cron` (cron bắt buộc khi `is_schedule=true`, bị từ chối khi `false`). Không có endpoint đổi `is_schedule` của segment đã tạo. | ## - Static/scheduled segment đều có thể nằm trên cùng một page; mọi ràng (remove source/reuse/output, DRAFT/INACTIVE) dựa trên **segment/schedule thực tế**, không dựa trên page type. | ## - Template được phép trên mọi page; scheduled page reject template và immutability `allow_schedule` đã bị bỏ. |  |  -->
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+    </marker>
+    <marker id="arr-r" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="frame">
+  <nav class="nav">
+    <a href="index.html">Index</a>
+    <a href="business-flow.html">Business flow</a>
+    <a href="technical-flow.html">Technical</a>
+    <a href="entity-relationships.html">Entity relationships</a>
+    <a href="admin-setup.html">Admin setup</a>
+    <a class="on" href="output-setup.html">Output setup</a>
+    <a href="page-setup.html">Page setup</a>
+    <a href="entity-update-guards.html">Entity update guards</a>
+    <a href="segment-run-schedule.html">Segment run and schedule</a>
+  </nav>
+
+  <p class="eyebrow">Flows · VNM Customer Segmentation</p>
+  <h1>Output setup</h1>
+
+  <div class="legend">
+    <span>PostgreSQL record / step</span>
+    <span class="k-ch">Read from ClickHouse</span>
+    <span class="k-ac">Key step</span>
+  </div>
+
+  <section>
+    <h2>1 · Create output</h2>
+    <svg class="flow" viewBox="0 0 1200 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Create output">
+      <rect class="n" x="20" y="24" width="180" height="76" rx="6"/>
+      <text class="ti" x="32" y="48">Kafka connection</text>
+      <text class="su" x="32" y="66">type = KAFKA</text>
+      <text class="su" x="32" y="82">see Admin setup</text>
+
+      <rect class="n" x="260" y="24" width="180" height="76" rx="6"/>
+      <text class="ti" x="272" y="48">1 · Output form</text>
+      <text class="su" x="272" y="66">name, topic, Kafka key,</text>
+      <text class="su" x="272" y="82">message template</text>
+
+      <rect class="na" x="500" y="24" width="180" height="76" rx="6"/>
+      <text class="ti" x="512" y="48">2 · Create output</text>
+      <text class="su" x="512" y="66">POST /outputs</text>
+      <text class="su" x="512" y="82">output_type KAFKA</text>
+
+      <rect class="n" x="740" y="24" width="180" height="76" rx="6"/>
+      <text class="ti" x="752" y="48">3 · Output ACTIVE</text>
+      <text class="su" x="752" y="66">saved with its topic and</text>
+      <text class="su" x="752" y="82">message template</text>
+
+      <rect class="n" x="980" y="24" width="200" height="76" rx="6"/>
+      <text class="ti" x="992" y="48">4 · Used by pages</text>
+      <text class="su" x="992" y="66">picked as required or</text>
+      <text class="su" x="992" y="82">optional, see Page setup</text>
+
+      <path class="ar" d="M200 62 H258"/>
+      <path class="ar" d="M440 62 H498"/>
+      <path class="ar" d="M680 62 H738"/>
+      <path class="ar" d="M920 62 H978"/>
+
+      <text class="note" x="20" y="140">An output belongs to the tenant, not to a namespace. The connection must be a Kafka connection (400 otherwise). The output name must be unique among active outputs in the tenant (409 otherwise).</text>
+    </svg>
+  </section>
+
+  <section>
+    <h2>2 · Kafka key</h2>
+    <svg class="flow" viewBox="0 0 1200 380" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Kafka key modes">
+      <rect class="n" x="20" y="152" width="180" height="76" rx="6"/>
+      <text class="ti" x="32" y="176">Output form</text>
+      <text class="su" x="32" y="194">Kafka key mode,</text>
+      <text class="su" x="32" y="210">chosen by the admin</text>
+
+      <rect class="n" x="250" y="60" width="240" height="60" rx="6"/>
+      <text class="ti" x="262" y="84">Not allow</text>
+      <text class="su" x="262" y="102">kafka_key saved as empty</text>
+
+      <rect class="n" x="250" y="240" width="240" height="60" rx="6"/>
+      <text class="ti" x="262" y="264">Force</text>
+      <text class="su" x="262" y="282">kafka_key = {{ segment_key }}</text>
+
+      <rect class="na" x="600" y="60" width="260" height="60" rx="6"/>
+      <text class="ti" x="612" y="84">Key sent</text>
+      <text class="su" x="612" y="102">str(segment_id), the segment id</text>
+
+      <rect class="na" x="600" y="240" width="260" height="60" rx="6"/>
+      <text class="ti" x="612" y="264">Key sent</text>
+      <text class="su" x="612" y="282">the literal text segment_key</text>
+
+      <path class="ar" d="M200 190 H225 V90 H248"/>
+      <path class="ar" d="M200 190 H225 V270 H248"/>
+      <path class="ar" d="M490 90 H598"/>
+      <path class="ar" d="M490 270 H598"/>
+
+      <text class="note" x="20" y="340">Not allow does not mean the message has no key. The server uses the segment id as the key.</text>
+      <text class="note" x="20" y="358">Force sends the same text, segment_key, for every message. The admin form offers only these two modes.</text>
+      <text class="note" x="20" y="376">Other text is sent after {{ segment_id }}, {{ segment_name }}, {{ tenant_id }} and {{ namespace }} are filled in. Other placeholders are not checked on save. The legacy {{ OPTIONAL }} and {{ FLEXIBLE }} values are refused with 422.</text>
+    </svg>
+  </section>
+  <section>
+    <h2>3 · Message template</h2>
+    <svg class="flow" viewBox="0 0 1260 620" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Message template variables">
+      <rect class="n" x="20" y="212" width="200" height="76" rx="6"/>
+      <text class="ti" x="32" y="236">Message template</text>
+      <text class="su" x="32" y="254">JSON object, 1 to 5000 chars</text>
+      <text class="su" x="32" y="270">with {{ name }} placeholders</text>
+
+      <rect class="n" x="280" y="12" width="400" height="76" rx="6"/>
+      <text class="ti" x="292" y="36">System Variables - Segment text</text>
+      <text class="su" x="292" y="54">segment_name, tenant_id, namespace</text>
+      <text class="su" x="292" y="70">always known, no query needed</text>
+
+      <rect class="nb" x="280" y="112" width="400" height="76" rx="6"/>
+      <text class="ti" x="292" y="136">System Variables - Key lists</text>
+      <text class="su" x="292" y="154">key_list, in_key_list, out_key_list</text>
+      <text class="su" x="292" y="170">bitmap mapped back to original keys</text>
+
+      <rect class="nb" x="280" y="212" width="400" height="76" rx="6"/>
+      <text class="ti" x="292" y="236">System Variables - Key bitmaps</text>
+      <text class="su" x="292" y="254">key_bitmap, in_key_bitmap, out_key_bitmap</text>
+      <text class="su" x="292" y="270">Base64 bitmap of numeric ids, not mapped</text>
+
+      <rect class="n" x="280" y="312" width="400" height="76" rx="6"/>
+      <text class="ti" x="292" y="336">Typed values - set in the form</text>
+      <text class="su" x="292" y="354">String, Number, Boolean, Null, JSON</text>
+      <text class="su" x="292" y="370">the type of each row is kept when saved</text>
+
+      <rect class="n" x="280" y="412" width="400" height="76" rx="6"/>
+      <text class="ti" x="292" y="436">String values</text>
+      <text class="su" x="292" y="454">text the admin types in the Value box,</text>
+      <text class="su" x="292" y="470">sent as it is</text>
+
+      <rect class="n" x="750" y="212" width="230" height="76" rx="6"/>
+      <text class="ti" x="762" y="236">Render template</text>
+      <text class="su" x="762" y="254">each placeholder becomes</text>
+      <text class="su" x="762" y="270">its JSON value</text>
+
+      <rect class="na" x="1040" y="212" width="200" height="76" rx="6"/>
+      <text class="ti" x="1052" y="236">Kafka message</text>
+      <text class="su" x="1052" y="254">one per OUTPUT task,</text>
+      <text class="su" x="1052" y="270">sent to the topic</text>
+
+      <path class="ar" d="M220 250 H250 V50 H278"/>
+      <path class="ar" d="M220 250 H250 V150 H278"/>
+      <path class="ar" d="M220 250 H278"/>
+      <path class="ar" d="M220 250 H250 V350 H278"/>
+      <path class="ar" d="M220 250 H250 V450 H278"/>
+      <path class="ar" d="M680 50 H715 V250 H748"/>
+      <path class="ln" d="M680 150 H715 V250 H746"/>
+      <path class="ln" d="M680 250 H746"/>
+      <path class="ln" d="M680 350 H715 V250 H746"/>
+      <path class="ln" d="M680 450 H715 V250 H746"/>
+      <path class="ar" d="M980 250 H1038"/>
+
+      <text class="note" x="20" y="530">Only the exact form {{ name }}, with one space on each side, is a variable. {{name}} is refused when the output is saved.</text>
+      <text class="note" x="20" y="548">A variable must be the whole value: "{{ name }}" or the bare {{ name }}. Text around it, such as "segment {{ segment_name }}", is refused when the output is saved.</text>
+      <text class="note" x="20" y="566">A list becomes a JSON array. A quoted and a bare placeholder render the same way. Number text is kept as typed, so 0.50 stays 0.50.</text>
+      <text class="note" x="20" y="584">The template must be valid JSON and a JSON object. Unknown variables, and the removed FLEXIBLE_* names, are refused with 422 on create and update.</text>
+      <text class="note" x="20" y="602">A segment does not carry its own message template. Each output uses its own template, and a failed render fails only that OUTPUT task.</text>
+    </svg>
+  </section>
+</div>
+<script src="flows.js"></script>
+</body>
+</html>

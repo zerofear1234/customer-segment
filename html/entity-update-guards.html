@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VNM Customer Segmentation · Entity update guards</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="flows.css" rel="stylesheet">
+</head>
+<!-- ## **CẬP NHẬT HIỆN TẠI (schedule) — thay thế các đoạn cũ bên dưới:** | ## - Không còn `configs.allow_schedule` trên page; page không còn type On-demand/Scheduled. | ## - Schedule được chọn **lúc tạo segment**: request `POST /segments` có `is_schedule` + `cron` (cron bắt buộc khi `is_schedule=true`, bị từ chối khi `false`). Không có endpoint đổi `is_schedule` của segment đã tạo. | ## - Static/scheduled segment đều có thể nằm trên cùng một page; mọi ràng (remove source/reuse/output, DRAFT/INACTIVE) dựa trên **segment/schedule thực tế**, không dựa trên page type. | ## - Template được phép trên mọi page; scheduled page reject template và immutability `allow_schedule` đã bị bỏ. |  |  -->
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+    </marker>
+    <marker id="arr-r" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="frame">
+  <nav class="nav">
+    <a href="index.html">Index</a>
+    <a href="business-flow.html">Business flow</a>
+    <a href="technical-flow.html">Technical</a>
+    <a href="entity-relationships.html">Entity relationships</a>
+    <a href="admin-setup.html">Admin setup</a>
+    <a href="output-setup.html">Output setup</a>
+    <a href="page-setup.html">Page setup</a>
+    <a class="on" href="entity-update-guards.html">Entity update guards</a>
+    <a href="segment-run-schedule.html">Segment run and schedule</a>
+  </nav>
+
+  <p class="eyebrow">Flows · VNM Customer Segmentation</p>
+  <h1>Entity update guards</h1>
+
+  <div class="legend">
+    <span>Check</span>
+    <span class="k-ac">Request / result</span>
+    <span class="k-rj">Rejected</span>
+  </div>
+
+  <section>
+    <h2>1 · Delete</h2>
+
+    <h3>Namespace · DELETE /namespaces/{id}</h3>
+    <svg class="flow" viewBox="0 0 1450 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Namespace delete flow">
+      <rect class="na" x="10" y="25" width="140" height="60" rx="6"/>
+      <text class="ti" x="22" y="47">DELETE</text>
+      <text class="su" x="22" y="65">/namespaces/{id}</text>
+
+      <polygon class="n" points="307,55 382,15 457,55 382,95"/>
+      <text class="su mid" x="382" y="52">Is DEFAULT</text>
+      <text class="su mid" x="382" y="66">namespace?</text>
+      <polygon class="n" points="614,55 689,15 764,55 689,95"/>
+      <text class="su mid" x="689" y="52">Pages or key</text>
+      <text class="su mid" x="689" y="66">mappings in use?</text>
+      <polygon class="n" points="921,55 996,15 1071,55 996,95"/>
+      <text class="su mid" x="996" y="52">modified_at</text>
+      <text class="su mid" x="996" y="66">changed?</text>
+
+      <rect class="na" x="1230" y="25" width="190" height="60" rx="6"/>
+      <text class="ti" x="1242" y="47">Soft delete</text>
+      <text class="su" x="1242" y="65">namespace INACTIVE</text>
+
+      <path class="ar" d="M150 55 H305"/>
+      <path class="ar" d="M457 55 H612"/>
+      <path class="ar" d="M764 55 H919"/>
+      <path class="ar" d="M1071 55 H1228"/>
+      <text class="lb" x="465" y="47">no</text>
+      <text class="lb" x="772" y="47">no</text>
+      <text class="lb" x="1079" y="47">no</text>
+
+      <path class="ar-r" d="M382 95 V145"/>
+      <path class="ar-r" d="M689 95 V145"/>
+      <path class="ar-r" d="M996 95 V145"/>
+      <text class="lb" x="390" y="126">yes</text>
+      <text class="lb" x="697" y="126">yes</text>
+      <text class="lb" x="1004" y="126">yes</text>
+
+      <rect class="nr" x="297" y="147" width="170" height="60" rx="6"/>
+      <text class="ti" x="309" y="167">400 Rejected</text>
+      <text class="su" x="309" y="183">DEFAULT cannot</text>
+      <text class="su" x="309" y="199">be deleted</text>
+      <rect class="nr" x="604" y="147" width="170" height="60" rx="6"/>
+      <text class="ti" x="616" y="167">409 Conflict</text>
+      <text class="su" x="616" y="183">still used by pages</text>
+      <text class="su" x="616" y="199">or key mappings</text>
+      <rect class="nr" x="911" y="147" width="170" height="60" rx="6"/>
+      <text class="ti" x="923" y="167">409 Conflict</text>
+      <text class="su" x="923" y="183">data out of date,</text>
+      <text class="su" x="923" y="199">refresh and retry</text>
+    </svg>
+
+    <h3>Connection · DELETE /connections/{id}</h3>
+    <svg class="flow" viewBox="0 0 1450 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Connection delete flow">
+      <rect class="na" x="10" y="25" width="140" height="60" rx="6"/>
+      <text class="ti" x="22" y="47">DELETE</text>
+      <text class="su" x="22" y="65">/connections/{id}</text>
+
+      <polygon class="n" points="180,55 255,15 330,55 255,95"/>
+      <text class="su mid" x="255" y="52">Used by ACTIVE</text>
+      <text class="su mid" x="255" y="66">sources?</text>
+      <polygon class="n" points="390,55 465,15 540,55 465,95"/>
+      <text class="su mid" x="465" y="52">Used by ACTIVE</text>
+      <text class="su mid" x="465" y="66">outputs?</text>
+      <polygon class="n" points="600,55 675,15 750,55 675,95"/>
+      <text class="su mid" x="675" y="52">Used by pages</text>
+      <text class="su mid" x="675" y="66">not INACTIVE?</text>
+      <polygon class="n" points="810,55 885,15 960,55 885,95"/>
+      <text class="su mid" x="885" y="52">Schedules not</text>
+      <text class="su mid" x="885" y="66">INACTIVE?</text>
+      <polygon class="n" points="1020,55 1095,15 1170,55 1095,95"/>
+      <text class="su mid" x="1095" y="52">modified_at</text>
+      <text class="su mid" x="1095" y="66">changed?</text>
+
+      <rect class="na" x="1230" y="25" width="190" height="60" rx="6"/>
+      <text class="ti" x="1242" y="47">Soft delete</text>
+      <text class="su" x="1242" y="65">connection INACTIVE</text>
+
+      <path class="ar" d="M150 55 H178"/>
+      <path class="ar" d="M330 55 H388"/>
+      <path class="ar" d="M540 55 H598"/>
+      <path class="ar" d="M750 55 H808"/>
+      <path class="ar" d="M960 55 H1018"/>
+      <path class="ar" d="M1170 55 H1228"/>
+      <text class="lb" x="338" y="47">no</text>
+      <text class="lb" x="548" y="47">no</text>
+      <text class="lb" x="758" y="47">no</text>
+      <text class="lb" x="968" y="47">no</text>
+      <text class="lb" x="1178" y="47">no</text>
+
+      <path class="ar-r" d="M255 95 V145"/>
+      <path class="ar-r" d="M465 95 V145"/>
+      <path class="ar-r" d="M675 95 V145"/>
+      <path class="ar-r" d="M885 95 V145"/>
+      <path class="ar-r" d="M1095 95 V145"/>
+      <text class="lb" x="263" y="126">yes</text>
+      <text class="lb" x="473" y="126">yes</text>
+      <text class="lb" x="683" y="126">yes</text>
+      <text class="lb" x="893" y="126">yes</text>
+      <text class="lb" x="1103" y="126">yes</text>
+
+      <rect class="nr" x="170" y="147" width="170" height="60" rx="6"/>
+      <text class="ti" x="182" y="167">409 Conflict</text>
+      <text class="su" x="182" y="183">still used by</text>
+      <text class="su" x="182" y="199">sources</text>
+      <rect class="nr" x="380" y="147" width="170" height="60" rx="6"/>
+      <text class="ti" x="392" y="167">409 Conflict</text>
+      <text class="su" x="392" y="183">still used by</text>
+      <text class="su" x="392" y="199">outputs</text>
+      <rect class="nr" x="590" y="147" width="170" height="60" rx="6"/>
+      <text class="ti" x="602" y="167">409 Conflict</text>
+      <text class="su" x="602" y="183">still used by</text>
+      <text class="su" x="602" y="199">pages</text>
+      <rect class="nr" x="800" y="147" width="170" height="60" rx="6"/>
+      <text class="ti" x="812" y="167">409 Conflict</text>
+      <text class="su" x="812" y="183">still used by</text>
+      <text class="su" x="812" y="199">schedules</text>
+      <rect class="nr" x="1010" y="147" width="170" height="60" rx="6"/>
+      <text class="ti" x="1022" y="167">409 Conflict</text>
+      <text class="su" x="1022" y="183">data out of date,</text>
+      <text class="su" x="1022" y="199">refresh and retry</text>
+    </svg>
+
+    <h3>Source · DELETE /sources/{id}</h3>
+    <svg class="flow" viewBox="0 0 1450 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Source delete flow">
+      <rect class="na" x="10" y="25" width="140" height="60" rx="6"/>
+      <text class="ti" x="22" y="47">DELETE</text>
+      <text class="su" x="22" y="65">/sources/{id}</text>
+
+      <polygon class="n" points="307,55 382,15 457,55 382,95"/>
+      <text class="su mid" x="382" y="52">Used by pages</text>
+      <text class="su mid" x="382" y="66">not INACTIVE?</text>
+      <polygon class="n" points="614,55 689,15 764,55 689,95"/>
+      <text class="su mid" x="689" y="52">modified_at</text>
+      <text class="su mid" x="689" y="66">changed?</text>
+
+      <rect class="na" x="1230" y="25" width="190" height="60" rx="6"/>
+      <text class="ti" x="1242" y="47">Soft delete</text>
+      <text class="su" x="1242" y="65">source + fields + mappings</text>
+
+      <path class="ar" d="M150 55 H305"/>
+      <path class="ar" d="M457 55 H612"/>
+      <path class="ar" d="M764 55 H1228"/>
+      <text class="lb" x="465" y="47">no</text>
+      <text class="lb" x="772" y="47">no</text>
+
+      <path class="ar-r" d="M382 95 V145"/>
+      <path class="ar-r" d="M689 95 V145"/>
+      <text class="lb" x="390" y="126">yes</text>
+      <text class="lb" x="697" y="126">yes</text>
+
+      <rect class="nr" x="297" y="147" width="170" height="60" rx="6"/>
+      <text class="ti" x="309" y="167">409 Conflict</text>
+      <text class="su" x="309" y="183">still used by</text>
+      <text class="su" x="309" y="199">pages</text>
+      <rect class="nr" x="604" y="147" width="170" height="60" rx="6"/>
+      <text class="ti" x="616" y="167">409 Conflict</text>
+      <text class="su" x="616" y="183">data out of date,</text>
+      <text class="su" x="616" y="199">refresh and retry</text>
+    </svg>
+
+    <h3>Output · DELETE /outputs/{id}</h3>
+    <svg class="flow" viewBox="0 0 1450 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Output delete flow">
+      <rect class="na" x="10" y="25" width="140" height="60" rx="6"/>
+      <text class="ti" x="22" y="47">DELETE</text>
+      <text class="su" x="22" y="65">/outputs/{id}</text>
+
+      <polygon class="n" points="307,55 382,15 457,55 382,95"/>
+      <text class="su mid" x="382" y="52">Used by pages</text>
+      <text class="su mid" x="382" y="66">not INACTIVE?</text>
+      <polygon class="n" points="614,55 689,15 764,55 689,95"/>
+      <text class="su mid" x="689" y="52">modified_at</text>
+      <text class="su mid" x="689" y="66">changed?</text>
+
+      <rect class="na" x="1230" y="25" width="190" height="60" rx="6"/>
+      <text class="ti" x="1242" y="47">Soft delete</text>
+      <text class="su" x="1242" y="65">output INACTIVE</text>
+
+      <path class="ar" d="M150 55 H305"/>
+      <path class="ar" d="M457 55 H612"/>
+      <path class="ar" d="M764 55 H1228"/>
+      <text class="lb" x="465" y="47">no</text>
+      <text class="lb" x="772" y="47">no</text>
+
+      <path class="ar-r" d="M382 95 V145"/>
+      <path class="ar-r" d="M689 95 V145"/>
+      <text class="lb" x="390" y="126">yes</text>
+      <text class="lb" x="697" y="126">yes</text>
+
+      <rect class="nr" x="297" y="147" width="170" height="60" rx="6"/>
+      <text class="ti" x="309" y="167">409 Conflict</text>
+      <text class="su" x="309" y="183">still used by</text>
+      <text class="su" x="309" y="199">pages</text>
+      <rect class="nr" x="604" y="147" width="170" height="60" rx="6"/>
+      <text class="ti" x="616" y="167">409 Conflict</text>
+      <text class="su" x="616" y="183">data out of date,</text>
+      <text class="su" x="616" y="199">refresh and retry</text>
+    </svg>
+
+    <h3>Page · PATCH /pages/{id} with status = INACTIVE</h3>
+    <svg class="flow" viewBox="0 0 1450 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Page deactivate flow">
+      <rect class="na" x="10" y="25" width="140" height="60" rx="6"/>
+      <text class="ti" x="22" y="47">Deactivate</text>
+      <text class="su" x="22" y="65">/pages/{id}</text>
+
+      <polygon class="n" points="307,55 382,15 457,55 382,95"/>
+      <text class="su mid" x="382" y="52">Schedules not</text>
+      <text class="su mid" x="382" y="66">INACTIVE?</text>
+      <polygon class="n" points="614,55 689,15 764,55 689,95"/>
+      <text class="su mid" x="689" y="52">ACTIVE static</text>
+      <text class="su mid" x="689" y="66">segments on page?</text>
+      <polygon class="n" points="921,55 996,15 1071,55 996,95"/>
+      <text class="su mid" x="996" y="52">modified_at</text>
+      <text class="su mid" x="996" y="66">changed?</text>
+
+      <rect class="na" x="1230" y="25" width="190" height="60" rx="6"/>
+      <text class="ti" x="1242" y="47">Page INACTIVE</text>
+      <text class="su" x="1242" y="65">hidden from lists</text>
+
+      <path class="ar" d="M150 55 H305"/>
+      <path class="ar" d="M457 55 H612"/>
+      <path class="ar" d="M764 55 H919"/>
+      <path class="ar" d="M1071 55 H1228"/>
+      <text class="lb" x="465" y="47">no</text>
+      <text class="lb" x="772" y="47">no</text>
+      <text class="lb" x="1079" y="47">no</text>
+
+      <path class="ar-r" d="M382 95 V145"/>
+      <path class="ar-r" d="M689 95 V145"/>
+      <path class="ar-r" d="M996 95 V145"/>
+      <text class="lb" x="390" y="126">yes</text>
+      <text class="lb" x="697" y="126">yes</text>
+      <text class="lb" x="1004" y="126">yes</text>
+
+      <rect class="nr" x="297" y="147" width="170" height="60" rx="6"/>
+      <text class="ti" x="309" y="167">409 Conflict</text>
+      <text class="su" x="309" y="183">ACTIVE or STOPPED</text>
+      <text class="su" x="309" y="199">schedules exist</text>
+      <rect class="nr" x="604" y="147" width="170" height="60" rx="6"/>
+      <text class="ti" x="616" y="167">409 Conflict</text>
+      <text class="su" x="616" y="183">page has ACTIVE</text>
+      <text class="su" x="616" y="199">static segments</text>
+      <rect class="nr" x="911" y="147" width="170" height="60" rx="6"/>
+      <text class="ti" x="923" y="167">409 Conflict</text>
+      <text class="su" x="923" y="183">data out of date,</text>
+      <text class="su" x="923" y="199">refresh and retry</text>
+    </svg>
+
+    <h3>User · DELETE /users/{id}</h3>
+    <svg class="flow" viewBox="0 0 1450 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="User delete flow">
+      <rect class="na" x="10" y="25" width="140" height="60" rx="6"/>
+      <text class="ti" x="22" y="47">DELETE</text>
+      <text class="su" x="22" y="65">/users/{id}</text>
+
+      <polygon class="n" points="307,55 382,15 457,55 382,95"/>
+      <text class="su mid" x="382" y="52">Deleting</text>
+      <text class="su mid" x="382" y="66">yourself?</text>
+      <polygon class="n" points="614,55 689,15 764,55 689,95"/>
+      <text class="su mid" x="689" y="52">Last active</text>
+      <text class="su mid" x="689" y="66">admin?</text>
+      <polygon class="n" points="921,55 996,15 1071,55 996,95"/>
+      <text class="su mid" x="996" y="52">modified_at</text>
+      <text class="su mid" x="996" y="66">changed?</text>
+
+      <rect class="na" x="1230" y="25" width="190" height="60" rx="6"/>
+      <text class="ti" x="1242" y="47">Soft delete</text>
+      <text class="su" x="1242" y="65">user INACTIVE</text>
+
+      <path class="ar" d="M150 55 H305"/>
+      <path class="ar" d="M457 55 H612"/>
+      <path class="ar" d="M764 55 H919"/>
+      <path class="ar" d="M1071 55 H1228"/>
+      <text class="lb" x="465" y="47">no</text>
+      <text class="lb" x="772" y="47">no</text>
+      <text class="lb" x="1079" y="47">no</text>
+
+      <path class="ar-r" d="M382 95 V145"/>
+      <path class="ar-r" d="M689 95 V145"/>
+      <path class="ar-r" d="M996 95 V145"/>
+      <text class="lb" x="390" y="126">yes</text>
+      <text class="lb" x="697" y="126">yes</text>
+      <text class="lb" x="1004" y="126">yes</text>
+
+      <rect class="nr" x="297" y="147" width="170" height="60" rx="6"/>
+      <text class="ti" x="309" y="167">400 Rejected</text>
+      <text class="su" x="309" y="183">cannot delete your</text>
+      <text class="su" x="309" y="199">own account</text>
+      <rect class="nr" x="604" y="147" width="170" height="60" rx="6"/>
+      <text class="ti" x="616" y="167">400 Rejected</text>
+      <text class="su" x="616" y="183">at least one</text>
+      <text class="su" x="616" y="199">active admin required</text>
+      <rect class="nr" x="911" y="147" width="170" height="60" rx="6"/>
+      <text class="ti" x="923" y="167">409 Conflict</text>
+      <text class="su" x="923" y="183">data out of date,</text>
+      <text class="su" x="923" y="199">refresh and retry</text>
+    </svg>
+  </section>
+</div>
+</body>
+</html>

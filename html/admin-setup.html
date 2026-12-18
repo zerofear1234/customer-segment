@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VNM Customer Segmentation · Admin setup</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="flows.css" rel="stylesheet">
+</head>
+<!-- ## **CẬP NHẬT HIỆN TẠI (schedule) — thay thế các đoạn cũ bên dưới:** | ## - Không còn `configs.allow_schedule` trên page; page không còn type On-demand/Scheduled. | ## - Schedule được chọn **lúc tạo segment**: request `POST /segments` có `is_schedule` + `cron` (cron bắt buộc khi `is_schedule=true`, bị từ chối khi `false`). Không có endpoint đổi `is_schedule` của segment đã tạo. | ## - Static/scheduled segment đều có thể nằm trên cùng một page; mọi ràng (remove source/reuse/output, DRAFT/INACTIVE) dựa trên **segment/schedule thực tế**, không dựa trên page type. | ## - Template được phép trên mọi page; scheduled page reject template và immutability `allow_schedule` đã bị bỏ. |  |  -->
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arr" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/>
+    </marker>
+    <marker id="arr-r" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+      <polygon points="0 0, 8 3, 0 6" fill="#bf4520"/>
+    </marker>
+  </defs>
+</svg>
+
+<div class="frame">
+  <nav class="nav">
+    <a href="index.html">Index</a>
+    <a href="business-flow.html">Business flow</a>
+    <a href="technical-flow.html">Technical</a>
+    <a href="entity-relationships.html">Entity relationships</a>
+    <a class="on" href="admin-setup.html">Admin setup</a>
+    <a href="output-setup.html">Output setup</a>
+    <a href="page-setup.html">Page setup</a>
+    <a href="entity-update-guards.html">Entity update guards</a>
+    <a href="segment-run-schedule.html">Segment run and schedule</a>
+  </nav>
+
+  <p class="eyebrow">Flows · VNM Customer Segmentation</p>
+  <h1>Admin setup</h1>
+
+  <div class="legend">
+    <span>PostgreSQL record / step</span>
+    <span class="k-ch">ClickHouse table</span>
+  </div>
+
+  <section>
+    <h2>1 · Order of setup</h2>
+    <svg class="flow" viewBox="0 0 1200 520" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Admin setup flow">
+      <rect class="nb" x="250" y="20" width="180" height="76" rx="6"/>
+      <text class="ti" x="262" y="44">Key mapping table</text>
+      <text class="su" x="262" y="62">ClickHouse table</text>
+      <text class="su" x="262" y="78">key types per namespace</text>
+      <path class="ar" d="M340 160 V98"/>
+      <rect class="n" x="500" y="20" width="180" height="76" rx="6"/>
+      <text class="ti" x="512" y="44">Fields</text>
+      <text class="su" x="512" y="62">source columns</text>
+      <text class="su" x="512" y="78">KEY, DIMENSION, MEASURE</text>
+      <path class="ar" d="M590 160 V98"/>
+      <text class="lb" x="598" y="134">profiled fields</text>
+      <path class="ar" d="M250 58 H110 V260"/>
+      <text class="lb" x="124" y="50">syncs keys</text>
+      <text class="lb" x="348" y="134">reads keys</text>
+
+      <g transform="translate(0,100)">
+      <rect class="n" x="20" y="162" width="180" height="76" rx="6"/>
+      <text class="ti" x="32" y="186">1 · Namespace</text>
+      <text class="su" x="32" y="204">/admin/namespaces</text>
+      <text class="su" x="32" y="220">code, keys</text>
+
+      <rect class="n" x="250" y="60" width="180" height="76" rx="6"/>
+      <text class="ti" x="262" y="84">2.1 · Connection</text>
+      <text class="su" x="262" y="102">type = CLICKHOUSE</text>
+      <text class="su" x="262" y="118">key mapping, syncs keys</text>
+
+      <rect class="n" x="250" y="264" width="180" height="76" rx="6"/>
+      <text class="ti" x="262" y="288">2.2 · Connection</text>
+      <text class="su" x="262" y="306">type = KAFKA</text>
+      <text class="su" x="262" y="322">broker, tested on save</text>
+
+      <rect class="n" x="500" y="60" width="180" height="76" rx="6"/>
+      <text class="ti" x="512" y="84">3.1 · Source</text>
+      <text class="su" x="512" y="102">/admin/sources</text>
+      <text class="su" x="512" y="118">table + fields</text>
+
+      <rect class="n" x="500" y="264" width="180" height="76" rx="6"/>
+      <text class="ti" x="512" y="288">3.2 · Output</text>
+      <text class="su" x="512" y="306">/admin/outputs</text>
+      <text class="su" x="512" y="322">topic, message template</text>
+
+      <rect class="n" x="760" y="162" width="180" height="76" rx="6"/>
+      <text class="ti" x="772" y="186">4 · Page</text>
+      <text class="su" x="772" y="204">/admin/pages</text>
+      <text class="su" x="772" y="220">create as DRAFT</text>
+
+      <rect class="n" x="1000" y="162" width="180" height="76" rx="6"/>
+      <text class="ti" x="1012" y="186">5 · Activate page</text>
+      <text class="su" x="1012" y="204">PATCH /pages/{id}</text>
+      <text class="su" x="1012" y="220">status ACTIVE</text>
+
+      <rect class="n" x="760" y="30" width="180" height="76" rx="6"/>
+      <text class="ti" x="772" y="54">Users</text>
+      <text class="su" x="772" y="72">/admin/users</text>
+      <text class="su" x="772" y="88">admin flag, tab access</text>
+
+      <path class="ar" d="M200 200 H225 V98 H248"/>
+      <path class="ar" d="M200 200 H225 V302 H248"/>
+      <path class="ar" d="M430 98 H498"/>
+      <path class="ar" d="M430 302 H498"/>
+      <path class="ar" d="M680 98 H720 V200 H758"/>
+      <path class="ln" d="M680 302 H720 V200 H756"/>
+      <path class="ar" d="M940 200 H998"/>
+      <path class="ar" d="M850 106 V160"/>
+      <text class="lb" x="858" y="138">page access</text>
+
+      <text class="lb" x="520" y="154">reads tables</text>
+      <text class="lb" x="520" y="358">sends messages</text>
+      </g>
+
+      <text class="note" x="20" y="488">Create the namespace first. The ClickHouse connection only adds keys to namespaces that already exist and are ACTIVE.</text>
+      <text class="note" x="20" y="506">A page belongs to one namespace and one ClickHouse connection, and its sources must use that connection. Each output sends to a Kafka connection.</text>
+    </svg>
+  </section>
+
+  <section>
+    <h2>2 · ClickHouse connection and sync keys to namespace</h2>
+    <svg class="flow" viewBox="0 0 1700 820" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="ClickHouse connection and sync keys to namespace swimlane">
+      <rect class="lane" x="0" y="20" width="1700" height="130"/>
+      <rect class="lane alt" x="0" y="150" width="1700" height="130"/>
+      <rect class="lane" x="0" y="280" width="1700" height="130"/>
+      <rect class="lane alt" x="0" y="410" width="1700" height="130"/>
+      <rect class="lanehead" x="0" y="20" width="110" height="520"/>
+      <line class="lanesep" x1="0" y1="150" x2="110" y2="150"/>
+      <line class="lanesep" x1="0" y1="280" x2="110" y2="280"/>
+      <line class="lanesep" x1="0" y1="410" x2="110" y2="410"/>
+
+      <text class="ti" x="12" y="82">Admin</text>
+      <text class="su" x="12" y="98">browser UI</text>
+      <text class="ti" x="12" y="212">API</text>
+      <text class="su" x="12" y="228">FastAPI</text>
+      <text class="ti" x="12" y="342">ClickHouse</text>
+      <text class="su" x="12" y="358">key mapping</text>
+      <text class="ti" x="12" y="472">PostgreSQL</text>
+      <text class="su" x="12" y="488">metadata</text>
+
+      <rect class="n" x="130" y="53" width="150" height="64" rx="6"/>
+      <text class="ti" x="140" y="75">1 · Fill the form</text>
+      <text class="su" x="140" y="91">host, login, mapping</text>
+      <text class="su" x="140" y="105">db + table, segment db</text>
+
+      <rect class="na" x="330" y="183" width="150" height="64" rx="6"/>
+      <text class="ti" x="340" y="205">2 · Create</text>
+      <text class="su" x="340" y="221">POST /connections</text>
+      <text class="su" x="340" y="235">key mapping required</text>
+
+      <rect class="nb" x="530" y="313" width="150" height="64" rx="6"/>
+      <text class="ti" x="540" y="335">3 · Check mapping</text>
+      <text class="su" x="540" y="351">existing table, 5</text>
+      <text class="su" x="540" y="365">required columns</text>
+
+      <rect class="nb" x="730" y="313" width="150" height="64" rx="6"/>
+      <text class="ti" x="740" y="335">4 · Ensure tables</text>
+      <text class="su" x="740" y="351">create 3 tables if</text>
+      <text class="su" x="740" y="365">missing (see below)</text>
+
+      <rect class="nb" x="930" y="313" width="150" height="64" rx="6"/>
+      <text class="ti" x="940" y="335">5 · Profile keys</text>
+      <text class="su" x="940" y="351">read key types from</text>
+      <text class="su" x="940" y="365">the mapping table</text>
+
+      <rect class="na" x="1130" y="443" width="150" height="64" rx="6"/>
+      <text class="ti" x="1140" y="465">6 · Sync keys</text>
+      <text class="su" x="1140" y="481">add new keys; mark</text>
+      <text class="su" x="1140" y="495">removed keys INACTIVE</text>
+
+      <rect class="n" x="1330" y="443" width="150" height="64" rx="6"/>
+      <text class="ti" x="1340" y="465">7 · Save to DB</text>
+      <text class="su" x="1340" y="481">password encrypted</text>
+      <text class="su" x="1340" y="495">status ACTIVE</text>
+
+      <rect class="n" x="1530" y="53" width="150" height="64" rx="6"/>
+      <text class="ti" x="1540" y="75">8 · Ready</text>
+      <text class="su" x="1540" y="91">listed in connections</text>
+      <text class="su" x="1540" y="105">namespaces have keys</text>
+
+      <rect class="n" x="930" y="53" width="150" height="64" rx="6"/>
+      <text class="ti" x="940" y="75">Re-sync keys</text>
+      <text class="su" x="940" y="91">admin clicks sync on</text>
+      <text class="su" x="940" y="105">an existing connection</text>
+
+      <rect class="na" x="930" y="183" width="150" height="64" rx="6"/>
+      <text class="ti" x="940" y="205">Re-sync</text>
+      <text class="su" x="940" y="221">POST /connections/</text>
+      <text class="su" x="940" y="235">{id}/profile-keys</text>
+
+      <rect class="n" x="130" y="443" width="150" height="64" rx="6"/>
+      <text class="ti" x="140" y="465">0 · New namespace</text>
+      <text class="su" x="140" y="481">POST /namespaces</text>
+      <text class="su" x="140" y="495">keys start as []</text>
+      <path class="ar dash" d="M280 490 H1128"/>
+      <text class="lb" x="560" y="482">keys are added to this namespace later</text>
+      <path class="ar" d="M280 85 H305 V215 H328"/>
+      <path class="ar" d="M480 215 H505 V345 H528"/>
+      <path class="ar" d="M680 345 H728"/>
+      <path class="ar" d="M880 345 H928"/>
+      <path class="ar" d="M1080 345 H1105 V475 H1128"/>
+      <path class="ar" d="M1280 475 H1328"/>
+      <path class="ar" d="M1480 475 H1505 V85 H1528"/>
+      <path class="ar dash" d="M1005 117 V181"/>
+      <path class="ar dash" d="M1005 247 V311"/>
+      <text class="lb" x="1013" y="150">later, on demand</text>
+
+      <text class="note lg" x="28" y="578">The connection is rejected with 400 when the mapping table is missing or lacks a required column.</text>
+      <text class="note lg" x="28" y="600">Create the namespace first. Sync only touches ACTIVE namespaces. A key missing from the mapping table is set INACTIVE, unless a schedule or page template uses it (409).</text>
+
+      <text class="ti lg" x="28" y="642">Step 3 · Key mapping table (already exists, not created by the app)</text>
+      <text class="note lg" x="28" y="666">Set in the connection as key_mapping_database.key_mapping_table. Needs the columns tenant, namespace, key_name, origin_key, incremental_key.</text>
+      <text class="note lg" x="28" y="688">It maps each customer key (origin_key) to a numeric id (incremental_key), which is what the bitmaps store.</text>
+
+      <text class="ti lg" x="28" y="730">Step 4 · Segment tables (created in segment_database if they do not exist)</text>
+      <text class="note lg" x="28" y="754">1. Preview table (segment_preview_cache): one row per preview with its key bitmap. Rows expire after 30 minutes.</text>
+      <text class="note lg" x="28" y="776">2. Keys table (segment_key): the final key bitmap of each segment version, partitioned by month.</text>
+      <text class="note lg" x="28" y="798">3. Key changes table (segment_key_changes): added and removed key bitmaps per build. Rows expire after 90 days.</text>
+    </svg>
+  </section>
+
+</div>
+<script src="flows.js"></script>
+</body>
+</html>
