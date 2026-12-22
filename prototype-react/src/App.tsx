@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Layout, Menu, Select, Flex, Avatar, Grid, Drawer, Button } from 'antd'
 import {
   UnorderedListOutlined, PlusOutlined, HistoryOutlined, InboxOutlined, SettingOutlined, TagOutlined, ApiOutlined, DatabaseOutlined,
-  SendOutlined, LayoutOutlined, TeamOutlined, ClockCircleOutlined, GiftOutlined, BellOutlined, BulbOutlined, BarChartOutlined, ClusterOutlined, AppstoreOutlined, MenuOutlined,
+  SendOutlined, LayoutOutlined, TeamOutlined, ClockCircleOutlined, GiftOutlined, BellOutlined, BulbOutlined, BarChartOutlined, ClusterOutlined, AppstoreOutlined, MenuOutlined, ApartmentOutlined,
 } from '@ant-design/icons'
 import { useApp } from './store'
 import Catalog from './pages/Catalog'
@@ -11,6 +11,7 @@ import SegmentDetail from './pages/SegmentDetail'
 import Wizard from './pages/Wizard'
 import History from './pages/History'
 import Sku from './pages/Sku'
+import Stories from './pages/Stories'
 import Schedule from './pages/Schedule'
 import { Setup, Namespaces, Connections, Sources, Outputs, PagesList, PageDetail, Users } from './pages/Admin'
 import { V3Overview, Promotion, Notification, Recommendation, Analytics, MultiChannel } from './pages/V3'
@@ -31,6 +32,7 @@ export default function App() {
         { key: '/history', icon: <HistoryOutlined />, label: 'Lịch sử chạy' },
         { key: '/schedule', icon: <ClockCircleOutlined />, label: 'Lịch chạy và tải' },
         { key: '/sku', icon: <InboxOutlined />, label: 'Bộ SKU' },
+        { key: '/stories', icon: <ApartmentOutlined />, label: 'Luồng nghiệp vụ' },
       ],
     },
     {
@@ -106,6 +108,7 @@ export default function App() {
             <Route path="/history" element={<History />} />
             <Route path="/schedule" element={<Schedule />} />
             <Route path="/sku" element={<Sku />} />
+            <Route path="/stories" element={<Stories />} />
             <Route path="/v3" element={<V3Overview />} />
             <Route path="/v3/promotion" element={<Promotion />} />
             <Route path="/v3/notification" element={<Notification />} />

@@ -6,9 +6,9 @@ import { SRC, estimate, groupCount, joinOf, nf, ruleText } from '../data'
 import type { Group } from '../data'
 
 /** Sơ đồ chỉ để xem: không kéo, không zoom. Tự co lại vừa khung mỗi khi khung đổi kích thước. */
-const FIXED = { panOnDrag: false, zoomOnScroll: false, zoomOnPinch: false, zoomOnDoubleClick: false, panOnScroll: false, nodesDraggable: false, elementsSelectable: false, preventScrolling: false } as const
+export const FIXED = { panOnDrag: false, zoomOnScroll: false, zoomOnPinch: false, zoomOnDoubleClick: false, panOnScroll: false, nodesDraggable: false, elementsSelectable: false, preventScrolling: false } as const
 /** Khung sơ đồ: dựng lại khi bề rộng đổi để sơ đồ luôn vừa khung. */
-function FlowBox({ height, children }: { height: number; children: ReactNode }) {
+export function FlowBox({ height, children }: { height: number; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   const [w, setW] = useState(0)
   useEffect(() => {
