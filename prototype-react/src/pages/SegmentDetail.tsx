@@ -95,7 +95,7 @@ export default function SegmentDetail() {
   return (
     <>
       <PageHead crumbs={[{ title: 'Danh sách segment', onClick: () => nav('/') }, { title: seg.name }]} title={seg.name}
-        meta={<><span>Mã <b className="mono" style={{ cursor: 'pointer' }} title="Bấm để sao chép" onClick={() => { navigator.clipboard?.writeText(seg.code); message.success('Đã sao chép mã') }}>{seg.code}</b></span><span><Status tone={seg.status === 'wait' ? 'wait' : seg.status === 'off' ? 'off' : 'ok'}>{seg.status === 'wait' ? 'Chờ đối soát' : seg.lifecycle}</Status></span><span>Page <b>{seg.page}</b></span><span>{seg.sched ? <>Theo lịch <b className="mono">{seg.cron}</b></> : 'Segment tĩnh'}</span><span>Loại key <b>{seg.keyType}</b></span><span>SKU áp dụng <b>{scopeText(seg.skuScope)}</b></span><span>Dữ liệu cập nhật <b>{DATA_AS_OF}</b></span></>}
+        meta={<><span>Mã <b className="mono" style={{ cursor: 'pointer' }} title="Bấm để sao chép" onClick={() => { navigator.clipboard?.writeText(seg.code); message.success('Đã sao chép mã') }}>{seg.code}</b></span><span><Status tone={seg.status === 'wait' ? 'wait' : seg.status === 'off' ? 'off' : 'ok'}>{seg.status === 'wait' ? 'Chờ đối soát' : seg.lifecycle}</Status></span><span>Page <b>{seg.page}</b></span><span>{seg.sched ? <b>{cronText(seg.cron)}</b> : 'Segment tĩnh'}</span><span>SKU <b>{scopeText(seg.skuScope)}</b></span><span>Cập nhật <b>{DATA_AS_OF}</b></span></>}
         actions={<>
           <Button icon={<EditOutlined />} onClick={() => setRename(seg.name)}>Đổi tên</Button>
           <Button icon={<CopyOutlined />} onClick={clone}>Nhân bản</Button>
@@ -177,17 +177,17 @@ export default function SegmentDetail() {
                 {Object.entries(page?.outputs ?? {}).map(([n, m]) => <Checkbox key={n} checked={m === 'required' || seg.outputs.includes(n)} disabled={m === 'required' || !seg.sched}
                   onChange={(ev) => patch(seg.id, { outputs: ev.target.checked ? [...seg.outputs, n] : seg.outputs.filter((x) => x !== n) })}>{n} <span className="faint">· {m === 'required' ? 'bắt buộc' : 'tùy chọn'}</span></Checkbox>)}
               </Flex>
-              {!seg.sched && <p className="faint small" style={{ margin: '10px 0 0' }}>Segment tĩnh: danh sách output chốt lúc tạo.</p>}
+              {!seg.sched && <p className="faint small" style={{ margin: '10px 0 0' }}>Segment tĩnh: chốt output lúc tạo.</p>}
             </Card>
             <Card title="Lịch chạy">
               {seg.sched ? <Descriptions column={1} size="small" items={[{ label: 'Cron', children: <span className="mono">{seg.cron}</span> }, { label: 'Ý nghĩa', children: cronText(seg.cron) }, { label: 'Trạng thái', children: <Status tone="ok">Đang hoạt động</Status> }]} />
-                : <p style={{ margin: 0 }}>Segment tĩnh, không có lịch. Có thể dùng lại trong cùng page, namespace và loại key.</p>}
+                : <p style={{ margin: 0 }}>Segment tĩnh, không chạy theo lịch.</p>}
             </Card>
           </div>
             <Card title="Kiểm tra trước khi gửi" style={{ marginBottom: 16 }}>
               {[{ t: 'ok' as const, x: `Dữ liệu cập nhật ${DATA_AS_OF}, cách đây 8 giờ (giới hạn 24 giờ).` }, { t: 'warn' as const, x: `${nf(e.verify)} điểm bán cần xác minh sẽ không được gửi.` }, ...seg.outputs.map((n) => { const o = outsCfg.find((x) => x.name === n); const m = msgSize(o?.tpl ?? '', seg.keys, o?.batch ?? 0); return { t: m.over ? 'bad' as const : 'ok' as const, x: m.over ? `${n}: tin nhắn ${bytes(m.bytes)} vượt giới hạn 1 MB, sẽ lỗi.` : `${n}: ${nf(m.messages)} tin, mỗi tin ${bytes(m.bytes)}, trong giới hạn.` } })].map((c, i) => <div key={i} style={{ padding: '6px 0', borderBottom: '1px solid #DDE3F3' }}><Status tone={c.t}>{c.x}</Status></div>)}
             </Card>
-            <Card title={`Kích thước tin nhắn Kafka với ${nf(seg.keys)} key`}>
+            <Card title={`Dung lượng gửi với ${nf(seg.keys)} key`}>
               <Table size="small" rowKey="n" pagination={false} dataSource={seg.outputs.map((n) => { const o = outsCfg.find((x) => x.name === n); const m = msgSize(o?.tpl ?? '', seg.keys, o?.batch ?? 0); return { n, ...m } })}
                 columns={[{ title: 'Output', dataIndex: 'n' }, { title: 'Dùng', render: (_, r) => (r.uses === 'list' ? 'Danh sách key' : r.uses === 'bitmap' ? 'Bitmap' : '-') }, { title: 'Số tin', align: 'right', render: (_, r) => <span className="num">{nf(r.messages)}</span> }, { title: 'Kích thước mỗi tin', align: 'right', render: (_, r) => <span className="num">{bytes(r.bytes)}</span> },
                   { title: 'Giới hạn 1 MB', render: (_, r) => (r.over ? <Status tone="bad">Vượt giới hạn, sẽ lỗi</Status> : <Status tone="ok">Trong giới hạn</Status>) }]} />
@@ -198,12 +198,12 @@ export default function SegmentDetail() {
           key: 'rel', label: 'Liên kết', children: <>
             <div className="eq c2">
               <Card title="Thông tin"><Descriptions column={1} size="small" items={[{ label: 'Chủ sở hữu', children: seg.owner }, { label: 'Nhóm', children: seg.team }, { label: 'Vòng đời', children: <Status tone={seg.lifecycle === 'đang dùng' ? 'ok' : seg.lifecycle === 'thử nghiệm' ? 'wait' : 'off'}>{seg.lifecycle}</Status> }, { label: 'Thẻ', children: seg.tags.map((t) => <Tag key={t} variant="outlined">{t}</Tag>) }]} /></Card>
-              <Card title="Đưa vào PMC"><Flex vertical gap={8}><div>Mã để nhập vào PMC: <b className="mono">{seg.code}</b></div><div>SKU áp dụng: <b style={{ fontWeight: 500 }}>{scopeText(seg.skuScope)}</b></div>{seg.outputs.map((o) => <div key={o}>Gửi tới <b style={{ fontWeight: 500 }}>{o}</b></div>)}<div className="muted small">CTKM đang dùng segment này: chưa đọc được từ PMC. Việc gán segment vào CTKM làm trực tiếp trong PMC.</div></Flex></Card>
+              <Card title="Đưa vào PMC"><Flex vertical gap={8}><div>Mã để nhập vào PMC: <b className="mono">{seg.code}</b></div><div>SKU áp dụng: <b style={{ fontWeight: 500 }}>{scopeText(seg.skuScope)}</b></div>{seg.outputs.map((o) => <div key={o}>Gửi tới <b style={{ fontWeight: 500 }}>{o}</b></div>)}<div className="muted small">Gán segment vào CTKM làm trong PMC.</div></Flex></Card>
             </div>
             <Card title="Sơ đồ quan hệ"><MapFlow height={300}
               nodes={[{ id: 's', x: 260, y: 90, data: { title: seg.name, sub: `${nfc(seg.keys)} key`, tone: 'ok' } },
                 { id: 'src', x: 0, y: 90, data: { title: 'Nguồn dữ liệu', sub: [...new Set(seg.groups.map((g) => SRC[g.src].name))].join(' · ') } },
-                ...seg.outputs.map((o, i) => ({ id: `o${i}`, x: 560, y: i * 90, data: { title: o, sub: 'Output Kafka', tone: 'in' as const } })),
+                ...seg.outputs.map((o, i) => ({ id: `o${i}`, x: 560, y: i * 90, data: { title: o, sub: 'Nơi nhận', tone: 'in' as const } })),
                 { id: 'c', x: 560, y: seg.outputs.length * 90, data: { title: 'CTKM trong PMC', sub: 'Gán thủ công trong PMC' } }]}
               edges={[{ a: 'src', b: 's' }, ...seg.outputs.map((_, i) => ({ a: 's', b: `o${i}` })), { a: 's', b: 'c', dashed: true }]} /></Card>
           </>,

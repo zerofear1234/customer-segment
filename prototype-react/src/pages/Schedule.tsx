@@ -32,7 +32,7 @@ export default function Schedule() {
   const doApply = () => { apply(plan); setAsk(false); message.success(`Đã dàn đều ${plan.size} lịch chạy.`) }
   return (
     <>
-      <PageHead title="Lịch chạy và tải" meta={<span>Các segment theo lịch cùng đọc ClickHouse, cần dàn đều để không quá tải<Prop /></span>}
+      <PageHead title="Lịch chạy và tải" meta={<span>Segment theo lịch chạy dồn một lúc sẽ quá tải, cần dàn đều<Prop /></span>}
         actions={<Button type="primary" disabled={!model.bad.length} onClick={() => setAsk(true)}>Dàn đều lịch</Button>} />
       <Stats items={[
         { label: 'Segment theo lịch', value: items.length, hint: 'Đang hoạt động' },
@@ -40,7 +40,7 @@ export default function Schedule() {
         { label: <Status tone={over ? 'bad' : 'ok'}>Quá tải đồng thời</Status>, value: over, hint: 'Segment chạy khi vượt giới hạn' },
         { label: <Status tone={early ? 'warn' : 'ok'}>Chạy trước khi có dữ liệu</Status>, value: early, hint: `Trước ${hh(SAFE_FROM)}` },
       ]} />
-      {model.bad.length > 0 && <Alert style={{ marginBottom: 16 }} type="warning" showIcon title={`${model.bad.length} segment đang đặt lịch chưa an toàn.`} description={`Dàn đều sẽ chuyển lịch sang sau ${hh(SAFE_FROM)} và giữ tối đa ${CH_LIMIT} build chạy cùng lúc. Đỉnh đồng thời giảm từ ${model.peak} còn ${after.peak}.`} />}
+      {model.bad.length > 0 && <Alert style={{ marginBottom: 16 }} type="warning" showIcon title={`${model.bad.length} segment đang đặt lịch chưa an toàn.`} description={`Dàn đều: chuyển lịch sang sau ${hh(SAFE_FROM)}, tối đa ${CH_LIMIT} segment chạy cùng lúc. Đỉnh giảm từ ${model.peak} còn ${after.peak}.`} />}
       <Card title="Số build chạy đồng thời" extra={<Segmented size="small" value={day} onChange={(v) => setDay(v as number)} options={DAYS.map((d, i) => ({ value: i, label: d }))} />} style={{ marginBottom: 16 }}>
         <div style={{ height: 280 }}><ResponsiveContainer><BarChart data={data} margin={{ left: 0, right: 12 }} barCategoryGap={0}>
           <CartesianGrid stroke="#DDE3F3" vertical={false} /><XAxis dataKey="t" tickLine={false} interval={11} tickFormatter={(v) => hh(Number(v))} /><YAxis tickLine={false} axisLine={false} width={32} allowDecimals={false} />

@@ -4,7 +4,7 @@ import { Button, Flex, Input, Select, Table, Tag, Tour } from 'antd'
 import { PlusOutlined, QuestionCircleOutlined } from '@ant-design/icons'
 import { Line, LineChart, YAxis } from 'recharts'
 import { useApp } from '../store'
-import { DATA_AS_OF, nf } from '../data'
+import { DATA_AS_OF, cronText, nf } from '../data'
 import type { Segment } from '../data'
 import { PAGER, PageHead, Stats, Status } from '../components/ui'
 import { Clip } from '../components/charts'
@@ -58,7 +58,7 @@ export default function Catalog() {
           { title: 'Mã', dataIndex: 'code', width: 130, sorter: (a, b) => a.code.localeCompare(b.code), render: (v) => <span className="mono">{v}</span> },
           { title: 'Tên', dataIndex: 'name', width: 270, sorter: (a, b) => a.name.localeCompare(b.name), render: (v, r) => <div style={{ minWidth: 0 }}><Clip style={{ fontWeight: 500 }}>{v}</Clip><Clip className="faint small">{`${r.team} · ${r.owner}`}</Clip></div> },
           { title: 'Vòng đời', width: 130, render: (_, r) => <Status tone={r.status === 'wait' ? 'wait' : LIFE_TONE[r.lifecycle]}>{r.status === 'wait' ? 'Chờ đối soát' : r.lifecycle}</Status> },
-          { title: 'Loại', width: 160, render: (_, r) => (r.sched ? <>Theo lịch <span className="mono faint">{r.cron}</span></> : 'Tĩnh') },
+          { title: 'Chạy', width: 180, render: (_, r) => (r.sched ? <>{cronText(r.cron)}</> : 'Tĩnh') },
           { title: 'Thẻ', width: 200, render: (_, r) => r.tags.map((t) => <Tag key={t} variant="outlined" style={{ marginInlineEnd: 4 }}>{t}</Tag>) },
           { title: 'Số key', width: 120, align: 'right', sorter: (a, b) => a.keys - b.keys, render: (_, r) => <span className="num">{nf(r.keys)}</span> },
           { title: 'Xu hướng', width: 110, render: (_, r) => <Spark data={r.trend} /> },
