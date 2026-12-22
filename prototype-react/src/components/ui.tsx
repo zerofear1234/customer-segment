@@ -124,15 +124,16 @@ function Decision({ text }: { text: string }) {
 
 /** Kế hoạch triển khai cho một hướng mở rộng: để doanh nghiệp xem và quyết định. */
 export function PlanCard({ phase, goals, notNow, decisions, exit }: { phase: 'Thử nghiệm' | 'Thí điểm' | 'Chính thức'; goals: string[]; notNow: string[]; decisions: string[]; exit: string[] }) {
+  const [open, setOpen] = useState(false)
   const list = (a: string[]) => <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.7 }}>{a.map((x) => <li key={x}>{x}</li>)}</ul>
   return (
-    <Card title="Kế hoạch triển khai" extra={<Status tone={phase === 'Chính thức' ? 'ok' : phase === 'Thí điểm' ? 'info' : 'wait'}>Giai đoạn: {phase}</Status>} style={{ marginBottom: 16 }}>
-      <div className="eq c4" style={{ marginBottom: 0 }}>
+    <Card title="Kế hoạch triển khai" extra={<Flex gap={12} align="center"><Status tone={phase === 'Chính thức' ? 'ok' : phase === 'Thí điểm' ? 'info' : 'wait'}>{phase}</Status><a onClick={() => setOpen(!open)}>{open ? 'Thu gọn' : 'Xem chi tiết'}</a></Flex>} style={{ marginBottom: 16 }} styles={open ? undefined : { body: { display: 'none' } }}>
+      {open && <div className="eq c4" style={{ marginBottom: 0 }}>
         <div><b>Làm gì</b>{list(goals)}</div>
         <div><b>Chưa làm</b>{list(notNow)}</div>
         <div><b>Điều kiện sang giai đoạn sau</b>{list(exit)}</div>
         <div><b>Cần doanh nghiệp quyết định</b>{decisions.map((d) => <Decision key={d} text={d} />)}</div>
-      </div>
+      </div>}
     </Card>
   )
 }

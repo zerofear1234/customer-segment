@@ -54,7 +54,7 @@ export default function SegmentDetail() {
   const vref = useRef<VHandle>(null)
   const e = useMemo(() => (seg ? estimate(seg.groups, seg.conns) : null), [seg])
   const outExcl = seg?.groups.find((g) => g.mode === 'out')
-  const ctx = useMemo(() => (seg && e ? rowCtx(e, 'Không thỏa: ' + describeGroup(outExcl ?? seg.groups[0])) : null), [seg, e]) // eslint-disable-line
+  const ctx = useMemo(() => (seg && e ? rowCtx(e, 'Thuộc nhóm bị loại') : null), [seg, e]) // eslint-disable-line
   const pos = useMemo(() => (ctx && flt ? positionsOf(ctx, flt) : null), [ctx, flt])
   if (!seg || !e || !ctx) return <PageHead title="Không tìm thấy segment" />
   const total = pos ? pos.length : ctx.N
@@ -116,7 +116,7 @@ export default function SegmentDetail() {
               <Card title="Cơ cấu và lý do cần xác minh">
                 <CompositionBar parts={[{ label: 'Đủ điều kiện', value: e.ok, color: '#458C4A' }, { label: 'Cần xác minh', value: e.verify, color: '#F17641' }, { label: 'Loại', value: e.excluded, color: '#B73B1D' }]} />
                 <div className="muted small" style={{ margin: '16px 0 8px' }}>Lý do cần xác minh</div>
-                <BarList color="#F17641" items={[{ name: 'Có 2 mã gốc, giao dịch nằm ở mã cũ', value: Math.ceil(e.verify / 3) }, { name: 'Chưa có dữ liệu kỳ gần nhất', value: Math.round(e.verify / 3) }, { name: 'Mã tạo trong kỳ, chưa đủ lịch sử', value: e.verify - Math.ceil(e.verify / 3) - Math.round(e.verify / 3) }]} />
+                <BarList color="#F17641" items={[{ name: 'Có 2 mã gốc', value: Math.ceil(e.verify / 3) }, { name: 'Chưa có dữ liệu kỳ gần nhất', value: Math.round(e.verify / 3) }, { name: 'Mã mới, chưa đủ lịch sử', value: e.verify - Math.ceil(e.verify / 3) - Math.round(e.verify / 3) }]} />
               </Card>
               <Card title="Số điểm bán sau từng bước">
                 <Flex vertical gap={10}>

@@ -15,34 +15,20 @@ export function Setup() {
   const nav = useNavigate()
   const { ns, conns, outs, pages, users } = useApp()
   const rows = [
-    ['/admin/namespaces', 'Tạo namespace', 'Mỗi namespace có danh sách loại key. Mã viết hoa, không đổi sau khi tạo.', `${ns.length} namespace`],
-    ['/admin/connections', 'Tạo kết nối ClickHouse', 'Kiểm tra bảng key mapping, tạo 3 bảng segment nếu chưa có, rồi đồng bộ key vào namespace.', `${conns.filter((c) => c.type === 'CLICKHOUSE').length} kết nối`],
-    ['/admin/connections', 'Tạo kết nối Kafka', 'Kiểm tra kết nối ngay khi lưu.', `${conns.filter((c) => c.type === 'KAFKA').length} kết nối`],
-    ['/admin/sources', 'Đăng ký nguồn dữ liệu', 'Bảng do team Data dựng. Khai báo cột KEY, DIMENSION, MEASURE.', `${Object.keys(SRC).length} nguồn`],
-    ['/admin/outputs', 'Tạo output', 'Mỗi nơi nhận một topic Kafka, có kiểu khóa tin nhắn và template.', `${outs.length} output`],
-    ['/admin/pages', 'Tạo page và kích hoạt', 'Page mới ở trạng thái nháp. Gắn nguồn, người dùng, output, rồi kích hoạt.', `${pages.filter((p) => p.status === 'ACTIVE').length} page hoạt động`],
-    ['/admin/users', 'Cấp quyền người dùng', 'Chỉ người được thêm vào page mới tạo segment trên page đó.', `${users.length} người dùng`],
+    ['/admin/namespaces', 'Loại mã khách (namespace)', '', `${ns.length} namespace`],
+    ['/admin/connections', 'Kết nối dữ liệu', '', `${conns.filter((c) => c.type === 'CLICKHOUSE').length} kết nối`],
+    ['/admin/connections', 'Kết nối nơi nhận', '', `${conns.filter((c) => c.type === 'KAFKA').length} kết nối`],
+    ['/admin/sources', 'Dữ liệu được dùng', '', `${Object.keys(SRC).length} nguồn`],
+    ['/admin/outputs', 'Nơi nhận (output)', '', `${outs.length} output`],
+    ['/admin/pages', 'Tạo page và kích hoạt', '', `${pages.filter((p) => p.status === 'ACTIVE').length} page hoạt động`],
+    ['/admin/users', 'Cấp quyền người dùng', '', `${users.length} người dùng`],
   ]
   return (
     <>
-      <PageHead title="Thiết lập nền tảng" meta={<span>Làm bước 1 đến 7 một lần cho mỗi team. Sau đó người dùng tạo segment ở bước 8.</span>} />
-      <Card title="Sơ đồ phụ thuộc" style={{ marginBottom: 16 }}>
-        <MapFlow height={400}
-          nodes={[
-            { id: 'ns', x: 0, y: 0, data: { title: 'Namespace', sub: 'Loại key của khách hàng' } },
-            { id: 'ch', x: 0, y: 130, data: { title: 'Kết nối ClickHouse', sub: 'Bảng key mapping, 3 bảng segment' } },
-            { id: 'kf', x: 0, y: 260, data: { title: 'Kết nối Kafka', sub: 'Broker, kiểm tra khi lưu' } },
-            { id: 'src', x: 290, y: 130, data: { title: 'Nguồn dữ liệu', sub: 'KEY, DIMENSION, MEASURE' } },
-            { id: 'out', x: 290, y: 260, data: { title: 'Output', sub: 'Topic, khóa tin nhắn, template' } },
-            { id: 'us', x: 290, y: 0, data: { title: 'Người dùng', sub: 'Quyền theo page' } },
-            { id: 'pg', x: 580, y: 130, data: { title: 'Page', sub: 'Không gian làm việc của team', tone: 'ok' } },
-            { id: 'sg', x: 850, y: 130, data: { title: 'Tạo segment', sub: 'Người dùng, lặp lại cho mỗi segment', tone: 'in' } },
-          ]}
-          edges={[{ a: 'ns', b: 'ch', label: 'đồng bộ key', v: true }, { a: 'ch', b: 'src' }, { a: 'kf', b: 'out' }, { a: 'src', b: 'pg' }, { a: 'out', b: 'pg' }, { a: 'ns', b: 'pg', dashed: true }, { a: 'us', b: 'pg', label: 'phân quyền' }, { a: 'pg', b: 'sg' }]} />
-      </Card>
+      <PageHead title="Thiết lập nền tảng" meta={<span>Làm một lần cho mỗi team.</span>} />
       <Card title="Các bước">
         <Steps orientation="vertical" current={7} items={[...rows.map((r, i) => ({ title: <Flex gap={12} align="center"><b style={{ fontWeight: 500 }}>{r[1]}</b><span className="faint small">{r[3]}</span><Button size="small" onClick={() => nav(r[0])}>Mở</Button></Flex>, content: r[2], status: 'finish' as const })),
-          { title: <Flex gap={12} align="center"><b style={{ fontWeight: 500 }}>Người dùng tạo segment</b><Button size="small" type="primary" onClick={() => nav('/new')}>Tạo segment</Button></Flex>, content: 'Chọn page, dựng điều kiện, xem trước, tạo. Hệ thống build rồi gửi output.', status: 'process' as const }]} />
+          { title: <Flex gap={12} align="center"><b style={{ fontWeight: 500 }}>Người dùng tạo segment</b><Button size="small" type="primary" onClick={() => nav('/new')}>Tạo segment</Button></Flex>, content: '', status: 'process' as const }]} />
       </Card>
     </>
   )
@@ -154,7 +140,7 @@ export function Outputs() {
         { title: 'Tên', dataIndex: 'name', render: (v) => <b style={{ fontWeight: 500 }}>{v}</b> }, { title: 'Topic', dataIndex: 'topic', render: (v) => <span className="mono">{v}</span> },
         { title: 'Khóa tin nhắn', render: (_, r) => (r.mode === 'Force' ? <>Cố định <code>segment_key</code></> : 'Mã segment') }, { title: 'Trạng thái', render: () => <Status tone="ok">Hoạt động</Status> },
         { title: 'Đang dùng ở', render: (_, r) => `${pages.filter((p) => p.outputs[r.name]).length} page` }]} />
-      <Drawer open={!!edit} onClose={() => setEdit(null)} title={oldName ? `Output: ${oldName}` : 'Tạo output'} size={560}>
+      <Drawer open={!!edit} onClose={() => setEdit(null)} title={oldName ? `Output: ${oldName}` : 'Nơi nhận (output)'} size={560}>
         <Form layout="vertical">
           <Form.Item label="Tên"><Input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="Ví dụ: PMC · tệp khách hàng" /></Form.Item>
           <Form.Item label="Kết nối Kafka"><Select defaultValue={conns.find((c) => c.type === 'KAFKA')?.name} options={conns.filter((c) => c.type === 'KAFKA').map((c) => ({ value: c.name }))} /></Form.Item>
@@ -167,7 +153,7 @@ export function Outputs() {
           </Form.Item>
           <h4 style={{ margin: '0 0 6px' }}>Tin nhắn mẫu</h4>
           <pre style={{ background: '#F5F7FD', border: '1px solid #DDE3F3', borderRadius: 8, padding: 12, overflow: 'auto', fontSize: 12.5, minHeight: 60 }}>{tplErr ? '(Sửa lỗi template để xem tin nhắn mẫu)' : prev}</pre>
-          <Button type="primary" onClick={save}>{oldName ? 'Lưu' : 'Tạo output'}</Button>
+          <Button type="primary" onClick={save}>{oldName ? 'Lưu' : 'Nơi nhận (output)'}</Button>
         </Form>
       </Drawer>
     </>

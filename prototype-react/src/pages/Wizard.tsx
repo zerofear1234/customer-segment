@@ -92,7 +92,7 @@ export default function Wizard() {
   }
 
   const m = pv ? Math.floor(pv.left / 60) : 0; const s = pv ? String(pv.left % 60).padStart(2, '0') : ''
-  const pvCtx = useMemo(() => (pv ? rowCtx(pv.e, 'Không thỏa điều kiện') : null), [pv])
+  const pvCtx = useMemo(() => (pv ? rowCtx(pv.e, 'Không đạt') : null), [pv])
   const items = ['Page', 'Điều kiện', 'Xem trước', 'Cấu hình', 'Tạo và chạy'].map((title) => ({ title }))
   const sizeRows = allOuts.map((n) => { const o = outs.find((x) => x.name === n); return { n, ...msgSize(o?.tpl ?? '', est.final, o?.batch ?? 0) } })
 
@@ -105,12 +105,12 @@ export default function Wizard() {
       {step === 0 && <div className="eq c2">
         <Card title="Chọn page">
           <Form layout="vertical">
-            <Form.Item label="Page" extra="Chỉ hiện page đang hoạt động mà bạn được cấp quyền."><Select value={page} onChange={(v) => { setPage(v); setGroups([]); setConns([]) }} options={act.map((p) => ({ value: p.name }))} /></Form.Item>
-            <Form.Item label="Loại key" extra="Loại key của khách hàng mà segment trả về."><Select value={keyType} onChange={setKeyType} options={nsKeys.map((k) => ({ value: k }))} /></Form.Item>
+            <Form.Item label="Page"><Select value={page} onChange={(v) => { setPage(v); setGroups([]); setConns([]) }} options={act.map((p) => ({ value: p.name }))} /></Form.Item>
+            <Form.Item label="Loại key"><Select value={keyType} onChange={setKeyType} options={nsKeys.map((k) => ({ value: k }))} /></Form.Item>
           </Form>
         </Card>
-        <Card title="Nguồn dữ liệu của page">
-          <Flex vertical gap={8}>{pg.sources.map((k) => <div key={k}><b style={{ fontWeight: 500 }}>{SRC[k].name}</b><div className="faint small mono" style={{ overflowWrap: 'anywhere' }}>{SRC[k].db}.{SRC[k].table}</div></div>)}</Flex>
+        <Card title="Dữ liệu được dùng">
+          <Flex vertical gap={8}>{pg.sources.map((k) => <b key={k} style={{ fontWeight: 500 }}>{SRC[k].name}</b>)}</Flex>
         </Card>
       </div>}
 

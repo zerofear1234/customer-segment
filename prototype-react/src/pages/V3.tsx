@@ -21,20 +21,20 @@ function rng(seed: number) { let a = seed >>> 0; return () => { a = (a + 0x6d2b7
 export function V3Overview() {
   const nav = useNavigate()
   const caps: { key: string; title: string; en: string; phase: 'Thử nghiệm' | 'Thí điểm'; has: string; need: string }[] = [
-    { key: 'promotion', title: 'Promotion', en: 'Đồng bộ segment sang PMC để làm CTKM, chính sách bán hàng', phase: 'Thí điểm', has: 'Gửi danh sách key sang PMC qua Kafka', need: 'Tạo mã segment bên PMC, đồng bộ theo lô. Gán vào CTKM làm trong PMC' },
-    { key: 'notification', title: 'Notification & Personalization', en: 'Cá nhân hóa thông báo, chương trình theo phân khúc', phase: 'Thử nghiệm', has: 'Output Kafka có template tin nhắn', need: 'Nội dung theo từng nhóm, ghép biến cá nhân hóa' },
-    { key: 'recommendation', title: 'Recommendation', en: 'Gợi ý sản phẩm, chương trình, hành động bán hàng', phase: 'Thử nghiệm', has: 'Chưa có', need: 'Điểm gợi ý theo điểm bán, không chỉ danh sách key' },
-    { key: 'analytics', title: 'Customer Analytics', en: 'Phân tích hành vi, tiềm năng, hiệu quả khai thác', phase: 'Thử nghiệm', has: 'Số key và thay đổi giữa các lần chạy', need: 'Chỉ số hiệu quả, so sánh nhóm, theo dõi theo thời gian' },
-    { key: 'multichannel', title: 'Multi-channel', en: 'Dùng chung dữ liệu và quy tắc cho nhiều kênh', phase: 'Thử nghiệm', has: 'Namespace và page tách theo team', need: 'Chia sẻ rule giữa page, chuẩn hóa key giữa kênh' },
+    { key: 'promotion', title: 'Promotion', en: 'Đưa segment sang PMC để làm CTKM', phase: 'Thí điểm', has: 'Gửi danh sách key sang PMC qua Kafka', need: 'Tạo mã segment bên PMC, đồng bộ theo lô. Gán vào CTKM làm trong PMC' },
+    { key: 'notification', title: 'Notification & Personalization', en: 'Thông báo theo từng nhóm khách', phase: 'Thử nghiệm', has: 'Output Kafka có template tin nhắn', need: 'Nội dung theo từng nhóm, ghép biến cá nhân hóa' },
+    { key: 'recommendation', title: 'Recommendation', en: 'Gợi ý sản phẩm cho từng điểm bán', phase: 'Thử nghiệm', has: 'Chưa có', need: 'Điểm gợi ý theo điểm bán, không chỉ danh sách key' },
+    { key: 'analytics', title: 'Customer Analytics', en: 'Đo hiệu quả theo nhóm khách', phase: 'Thử nghiệm', has: 'Số key và thay đổi giữa các lần chạy', need: 'Chỉ số hiệu quả, so sánh nhóm, theo dõi theo thời gian' },
+    { key: 'multichannel', title: 'Multi-channel', en: 'Dùng chung cho nhiều kênh', phase: 'Thử nghiệm', has: 'Namespace và page tách theo team', need: 'Chia sẻ rule giữa page, chuẩn hóa key giữa kênh' },
   ]
   return (
     <>
-      <PageHead title="Hướng mở rộng V3" meta={<span>Một nền tảng phân khúc dùng chung cho nhiều nghiệp vụ và kênh<Prop /></span>} />
+      <PageHead title="Hướng mở rộng V3" meta={<span>Một nền tảng segment cho nhiều nghiệp vụ<Prop /></span>} />
       <Card title="Một lõi segment, nhiều nơi dùng" style={{ marginBottom: 16 }}>
         <MapFlow height={420}
           nodes={[
-            { id: 'd', x: 0, y: 150, data: { title: 'Dữ liệu ClickHouse', sub: 'Điểm bán, doanh số, SKU' } },
-            { id: 'c', x: 260, y: 150, data: { title: 'Lõi segment', sub: 'Rule, bitmap, phiên bản key', tone: 'ok' } },
+            { id: 'd', x: 0, y: 150, data: { title: 'Dữ liệu', sub: 'Điểm bán, doanh số, SKU' } },
+            { id: 'c', x: 260, y: 150, data: { title: 'Lõi segment', sub: 'Điều kiện và danh sách khách', tone: 'ok' } },
             { id: 'p', x: 560, y: 0, data: { title: 'Promotion', sub: 'PMC · CTKM', tone: 'in' } },
             { id: 'n', x: 560, y: 80, data: { title: 'Notification', sub: 'SFA app · SMS · Zalo', tone: 'wait', tag: 'Mới' } },
             { id: 'r', x: 560, y: 160, data: { title: 'Recommendation', sub: 'Gợi ý SKU, hành động', tone: 'wait', tag: 'Mới' } },
@@ -46,13 +46,10 @@ export function V3Overview() {
       <div className="eq c3">
         {caps.map((c) => (
           <Card key={c.key} title={c.key === 'notification' ? 'Notification' : c.title} extra={<Status tone={c.phase === 'Thí điểm' ? 'info' : 'wait'}>{c.phase}</Status>} hoverable onClick={() => nav(`/v3/${c.key}`)}>
-            <p className="muted" style={{ minHeight: 44 }}>{c.en}</p>
-            <div className="small" style={{ minHeight: 40 }}><b>Đã có:</b> {c.has}</div>
-            <div className="small" style={{ minHeight: 40 }}><b>Cần thêm:</b> {c.need}</div>
+            <p className="muted" style={{ margin: 0 }}>{c.en}</p>
           </Card>
         ))}
       </div>
-      <p className="faint small">Cột "Đã có" lấy từ sơ đồ của team Data, chưa kiểm chứng bằng mã nguồn.</p>
     </>
   )
 }
@@ -70,7 +67,7 @@ export function Promotion() {
   const todo = segs.filter((s) => { const y = syncOf(s); return y.head === 'none' || y.vals !== 'ok' }).length
   return (
     <>
-      <PageHead title="Promotion" meta={<span>Đồng bộ segment sang PMC. Việc gán segment vào CTKM làm trong PMC<Prop /></span>} />
+      <PageHead title="Promotion" meta={<span>Gán segment vào CTKM làm trong PMC<Prop /></span>} />
       <PlanCard phase="Thí điểm" goals={['Tạo mã segment bên PMC và nạp giá trị khách hàng sang PMC', 'Cho người làm CTKM biết mã nào đã sẵn sàng để gán trong PMC']} notNow={['Tự gán segment vào CTKM từ công cụ này', 'Tự tạo CTKM trên PMC', 'Tính ngân sách khuyến mãi']} exit={['Chạy thử 1 CTKM thật với segment đồng bộ từ đây', 'Số điểm bán trong PMC khớp với segment', 'Biết PMC có cho hệ thống ngoài tạo mã và đọc lại CTKM đang dùng hay không']} decisions={['Ai tạo mã segment trên PMC: người dùng bằng tay hay hệ thống tự gọi PMC?', 'PMC có cung cấp cách đọc CTKM đang dùng một segment không?']} />
       <Stats items={[
         { label: 'Segment', value: segs.length, hint: 'Có mã để đưa vào PMC' },
@@ -78,13 +75,6 @@ export function Promotion() {
         { label: <Status tone="warn">Cần xử lý</Status>, value: todo, hint: 'Chưa tạo mã, chưa nạp hoặc lỗi' },
         { label: 'CTKM đang dùng', value: 'Chưa biết', hint: 'PMC chưa cho đọc' },
       ]} />
-      <Card title="Cách dùng" style={{ marginBottom: 16 }}>
-        <div className="eq c3" style={{ marginBottom: 0 }}>
-          <div><b>1. Có mã segment trên PMC</b><p className="muted small" style={{ margin: '4px 0 0' }}>PMC lưu segment theo mã, không cho trùng. Mã được tạo bằng thao tác tạo segment của PMC.</p></div>
-          <div><b>2. Nạp giá trị khách hàng</b><p className="muted small" style={{ margin: '4px 0 0' }}>Hệ thống gửi danh sách khách hàng và phần thay đổi sang PMC theo mã đó, chia thành nhiều tin.</p></div>
-          <div><b>3. Gán vào CTKM trong PMC</b><p className="muted small" style={{ margin: '4px 0 0' }}>Người làm CTKM vào PMC, mở chương trình, chọn mã segment. Công cụ này không gán thay.</p></div>
-        </div>
-      </Card>
       <Flex gap={12} style={{ marginBottom: 12 }} wrap>
         <Input.Search allowClear placeholder="Tìm theo mã hoặc tên" style={{ width: 300 }} onChange={(e) => setQ(e.target.value)} />
         <Segmented value={f} onChange={(v) => setF(v as string)} options={[{ value: 'all', label: `Tất cả (${segs.length})` }, { value: 'todo', label: `Cần xử lý (${todo})` }]} />

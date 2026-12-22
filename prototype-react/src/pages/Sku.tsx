@@ -25,7 +25,7 @@ export default function Sku() {
         <Card>
           {step === 0 && <Form layout="vertical">
             <Form.Item label="Tên bộ SKU"><Input style={{ maxWidth: 320 }} value={name} onChange={(e) => setName(e.target.value)} /></Form.Item>
-            <Form.Item label="Mã SKU" extra="Mỗi dòng một mã. Có thể dán từ Excel."><Input.TextArea rows={10} className="mono" value={text} onChange={(e) => setText(e.target.value)} /></Form.Item>
+            <Form.Item label="Mã SKU"><Input.TextArea rows={10} className="mono" value={text} onChange={(e) => setText(e.target.value)} /></Form.Item>
             <Button type="primary" onClick={() => setStep(1)}>Kiểm tra</Button>
           </Form>}
           {step === 1 && <>
@@ -33,7 +33,7 @@ export default function Sku() {
             {name.includes('12') && ok !== 12 && <p>Tên bộ là "12 SKU" nhưng chỉ có {ok} mã hợp lệ. Bổ sung hoặc xác nhận lại trước khi lưu.</p>}
             <Flex2><Button onClick={() => setStep(0)}>Sửa danh sách</Button><Button type="primary" onClick={save}>Bỏ mã lỗi và lưu</Button></Flex2>
           </>}
-          {step === 2 && <><h3 style={{ marginTop: 0 }}><Status tone="ok">Đã lưu {name}</Status></h3><p className="muted">Bản cũ giữ nguyên cho các segment đã tạo. Segment mới có thể chọn bản mới.</p><Button onClick={() => setStep(-1)}>Xong</Button></>}
+          {step === 2 && <><h3 style={{ marginTop: 0 }}><Status tone="ok">Đã lưu {name}</Status></h3><p className="muted">Segment cũ giữ bản cũ.</p><Button onClick={() => setStep(-1)}>Xong</Button></>}
         </Card>
       </div>}
     </>

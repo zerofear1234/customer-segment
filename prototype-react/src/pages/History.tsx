@@ -46,7 +46,6 @@ export default function History() {
           { title: 'Output', width: 116, render: (_, x) => x.r.kind === 'Làm mới' ? <span className="faint">Không gửi</span> : !x.r.outs.length ? <span className="faint">Chờ đối soát</span> : x.r.outs.some((o) => o.s === 'bad') ? <Status tone="bad">{x.r.outs.filter((o) => o.s === 'bad').length} lỗi</Status> : <Status tone="ok">{x.r.outs.length} thành công</Status> },
           { title: '', width: 44, render: (_, x) => <Button size="small" icon={<CopyOutlined />} aria-label="Nhân bản" title="Nhân bản" onClick={(e) => { e.stopPropagation(); clone(x.s) }} /> },
         ]} />
-      <p className="faint small" style={{ marginTop: 8 }}>Cuộn ảo trong mỗi trang. Bộ lọc áp dụng cho toàn bộ {nf(rows.length)} dòng.</p>
     </>
   )
 }

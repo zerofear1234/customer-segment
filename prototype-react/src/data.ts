@@ -295,10 +295,10 @@ export function estimate(groups: Group[], _conns?: ('AND' | 'OR')[]): Estimate {
     per.push(c)
     if (g.mode === 'in') {
       cur = cur === null ? c : Math.round(joinOf(groups, i) === 'OR' ? cur + c * 0.2 : cur * 0.7)
-      steps.push({ l: i ? `${joinOf(groups, i) === 'OR' ? 'Hoặc' : 'Và'}: ${groupPhrase(g)}` : cap(`khách hàng ${groupPhrase(g)}`), n: cur, g: c })
+      steps.push({ l: i ? `${joinOf(groups, i) === 'OR' ? 'Hoặc' : 'Và'} nhóm ${i + 1}` : 'Khớp nhóm 1', n: cur, g: c })
     } else {
       cur = Math.max(0, (cur === null ? UNIVERSE : cur) - c)
-      steps.push({ l: `Bỏ khách ${groupPhrase(g)}`, n: cur, g: c, out: true })
+      steps.push({ l: `Bỏ nhóm ${i + 1} (NOT)`, n: cur, g: c, out: true })
     }
   })
   const final = cur ?? 0
@@ -342,7 +342,7 @@ const perm = (c: RowCtx, i: number) => (i * c.A + c.B) % c.N
 const REGS = ['MY', 'MB', 'MN', 'MT']
 const N1 = ['Kem', 'Tạp hóa', 'Cửa hàng', 'Đại lý', 'Quầy']
 const N2 = ['Cô Lan', 'Hồng Nhung', 'Minh Tâm', 'Phước Thịnh', 'Thanh Hà', 'Hai Lúa', 'Út Hiền', 'Bảy Hòa', 'Kim Ngân', 'Tám Đức', 'Năm Sáu', 'Ngọc Anh', 'Thu Hương', 'Văn Phát']
-const WARN = ['Có 2 mã gốc, giao dịch nằm ở mã cũ', 'Chưa có dữ liệu kỳ gần nhất (chưa đồng bộ)', 'Mã tạo trong kỳ, chưa đủ lịch sử']
+const WARN = ['Có 2 mã gốc', 'Chưa có dữ liệu kỳ gần nhất', 'Mã mới, chưa đủ lịch sử']
 export interface Row { pos: number; code: string; name: string; st: RowSt; why: string }
 export function rowAt(c: RowCtx, i: number): Row {
   const x = perm(c, i)
@@ -350,7 +350,7 @@ export function rowAt(c: RowCtx, i: number): Row {
   return {
     pos: i, st, code: `${REGS[x % 4]}-${String(x).padStart(7, '0')}`,
     name: `${N1[x % N1.length]} ${N2[(x * 7) % N2.length]} ${(x % 97) + 1}`,
-    why: st === 'ok' ? 'Thỏa mọi điều kiện' : st === 'warn' ? WARN[x % 3] : c.badWhy,
+    why: st === 'ok' ? 'Đạt' : st === 'warn' ? WARN[x % 3] : c.badWhy,
   }
 }
 const cache = new Map<string, Int32Array>()
