@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { BaseEdge, Background, Handle, MarkerType, Position, ReactFlow, getSmoothStepPath } from '@xyflow/react'
+import { BaseEdge, Background, BackgroundVariant, Handle, MarkerType, Position, ReactFlow, getSmoothStepPath } from '@xyflow/react'
 import type { Edge, EdgeProps, Node, NodeProps } from '@xyflow/react'
 import { Button, Flex } from 'antd'
 import {
-  ApiOutlined, BellOutlined, CaretRightOutlined, CheckCircleOutlined, ClockCircleOutlined, CloudUploadOutlined, CopyOutlined, DatabaseOutlined, EditOutlined, EyeOutlined, FileSearchOutlined,
+  ApiOutlined, BellOutlined, CaretRightOutlined, PauseCircleOutlined, CheckCircleOutlined, ClockCircleOutlined, CloudUploadOutlined, CopyOutlined, DatabaseOutlined, EditOutlined, EyeOutlined, FileSearchOutlined,
   FilterOutlined, GiftOutlined, HistoryOutlined, InboxOutlined, LayoutOutlined, NumberOutlined, PauseOutlined, PlayCircleOutlined, ReloadOutlined, SafetyOutlined, SendOutlined,
   SettingOutlined, StopOutlined, SyncOutlined, TagOutlined, TeamOutlined, UnorderedListOutlined, SaveOutlined, SwapOutlined, AppstoreOutlined,
 } from '@ant-design/icons'
@@ -113,56 +113,52 @@ const STORIES: Story[] = [
 ]
 
 type St = 'idle' | 'run' | 'ok'
-type SData = { n: SNode; st: St; pick: () => void; picked: boolean }
+type SData = { n: SNode; st: St; pick: () => void; picked: boolean; i: number }
 function StepNode({ data }: NodeProps<Node<SData>>) {
-  const { n, st, pick, picked } = data
+  const { n, st, pick, picked, i } = data
   const L = LANE[n.lane]
   return (
     <div className={`sn ${st}${picked ? ' picked' : ''}`} style={{ ['--c' as string]: L.color }} onClick={pick}>
-      <Handle type="target" position={Position.Left} /><Handle type="source" position={Position.Right} />
+      <Handle id="tl" type="target" position={Position.Left} /><Handle id="tr" type="target" position={Position.Right} /><Handle id="tt" type="target" position={Position.Top} />
+      <Handle id="sr" type="source" position={Position.Right} /><Handle id="sl" type="source" position={Position.Left} /><Handle id="sb" type="source" position={Position.Bottom} />
       <span className="sn-ic">{st === 'ok' ? <CheckCircleOutlined /> : ICON[n.icon]}</span>
-      <div className="sn-tx"><b>{n.title}</b><span>{n.sub}</span></div>
+      <div className="sn-tx"><span className="sn-no">Bước {i + 1} · {L.name}</span><b>{n.title}</b><span>{n.sub}</span></div>
+      {st === 'run' && <i className="sn-bar" />}
     </div>
   )
 }
-function LaneNode({ data }: NodeProps<Node<{ lane: Lane; w: number; h: number }>>) {
-  const L = LANE[data.lane]
-  return <div className="sn-lane" style={{ width: data.w, height: data.h, background: L.bg, ['--c' as string]: L.color }}><i />{L.name}</div>
-}
-/** Cạnh có chấm chạy dọc đường khi bước đang diễn ra. */
+/** Cạnh có các chấm chạy dọc đường khi bước đang diễn ra. */
 function FlowEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, markerEnd, data }: EdgeProps) {
-  const [path] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 14 })
+  const [path] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 18 })
   const st = (data as { st: St }).st
   const color = st === 'ok' ? '#458C4A' : st === 'run' ? '#0213B0' : '#C6CEE6'
   return (
     <>
-      <BaseEdge id={id} path={path} markerEnd={markerEnd} style={{ stroke: color, strokeWidth: st === 'idle' ? 1.6 : 2.4, strokeDasharray: st === 'run' ? '6 5' : undefined }} />
-      {st === 'run' && <circle r="5" fill="#0213B0"><animateMotion dur="1s" repeatCount="indefinite" path={path} /></circle>}
+      <BaseEdge id={id} path={path} markerEnd={markerEnd} style={{ stroke: color, strokeWidth: st === 'idle' ? 2 : 3, strokeDasharray: st === 'run' ? '7 6' : undefined }} />
+      {st === 'run' && [0, 0.4, 0.8].map((d) => <circle key={d} r="6" fill="#0213B0" visibility="hidden"><set attributeName="visibility" to="visible" begin={`${d}s`} fill="freeze" /><animateMotion dur="1.3s" begin={`${d}s`} repeatCount="indefinite" path={path} /></circle>)}
     </>
   )
 }
-const types = { step: StepNode, lane: LaneNode }
+const types = { step: StepNode }
 const edgeTypes = { flow: FlowEdge }
-const LH = 118, CW = 206, NW = 184
+const NW = 250, GX = 90, ROW = 190
 
 export default function Stories() {
   const nav = useNavigate()
   const [sid, setSid] = useState(STORIES[0].id)
   const story = STORIES.find((s) => s.id === sid)!
   const total = story.nodes.length
-  const [step, setStep] = useState(-1)
-  const [playing, setPlaying] = useState(false)
+  const [step, setStep] = useState(0) // 0..total-1 đang chạy, total và total+1 là xong, rồi lặp lại
+  const [playing, setPlaying] = useState(true)
   const [picked, setPicked] = useState<number | null>(null)
   const [w, setW] = useState(1000)
   const box = useRef<HTMLDivElement>(null)
-  const timer = useRef<number | undefined>(undefined)
 
-  useEffect(() => { setStep(-1); setPlaying(false); setPicked(null) }, [sid])
+  useEffect(() => { setStep(0); setPicked(null); setPlaying(true) }, [sid])
   useEffect(() => {
-    window.clearInterval(timer.current)
     if (!playing) return
-    timer.current = window.setInterval(() => setStep((s) => { if (s + 1 >= total) { setPlaying(false); return total } return s + 1 }), 1200)
-    return () => window.clearInterval(timer.current)
+    const t = window.setInterval(() => setStep((s) => (s + 1 > total + 1 ? 0 : s + 1)), 1400)
+    return () => window.clearInterval(t)
   }, [playing, total])
   useEffect(() => {
     const el = box.current; if (!el) return
@@ -170,50 +166,45 @@ export default function Stories() {
     return () => ro.disconnect()
   }, [])
 
-  const lanes = useMemo(() => (['user', 'admin', 'sys', 'pmc'] as Lane[]).filter((l) => story.nodes.some((n) => n.lane === l)), [story])
-  const boardW = total * CW + 24
-  const zoom = Math.min(1, Math.max(0.85, w / boardW))
-  const height = lanes.length * LH * zoom + 8
+  const cols = Math.min(4, Math.max(2, Math.floor((w - 40) / (NW + GX))))
+  const rows = Math.ceil(total / cols)
+  const height = Math.max(440, rows * ROW + 100)
   const stOf = (i: number): St => (step >= total || i < step ? 'ok' : i === step ? 'run' : 'idle')
+  const pos = (i: number) => { const r = Math.floor(i / cols), c = i % cols; return { r, x: (r % 2 ? cols - 1 - c : c) * (NW + GX), y: r * ROW + 74, rev: r % 2 === 1 } }
 
   const { nodes, edges } = useMemo(() => {
-    const ln: Node[] = lanes.map((l, i) => ({ id: `lane-${l}`, type: 'lane', position: { x: 0, y: i * LH }, data: { lane: l, w: boardW, h: LH - 8 }, draggable: false, selectable: false, zIndex: -1 }))
-    const sn: Node[] = story.nodes.map((n, i) => ({ id: `n${i}`, type: 'step', position: { x: 14 + i * CW, y: lanes.indexOf(n.lane) * LH + 30 }, data: { n, st: stOf(i), picked: picked === i, pick: () => setPicked(i) }, width: NW }))
+    const sn: Node[] = story.nodes.map((n, i) => { const p = pos(i); return { id: `n${i}`, type: 'step', position: { x: p.x, y: p.y }, data: { n, st: stOf(i), i, picked: picked === i, pick: () => { setPicked(i); setStep(i); setPlaying(false) } }, width: NW } })
     const es: Edge[] = story.nodes.slice(1).map((_, k) => {
-      const i = k + 1, st = stOf(i) === 'run' ? 'run' : step >= total || i < step ? 'ok' : 'idle'
-      return { id: `e${i}`, source: `n${i - 1}`, target: `n${i}`, type: 'flow', data: { st }, markerEnd: { type: MarkerType.ArrowClosed, color: st === 'ok' ? '#458C4A' : st === 'run' ? '#0213B0' : '#C6CEE6' } }
+      const i = k + 1, a = pos(i - 1), b = pos(i)
+      const st: St = step >= total || i < step ? 'ok' : i === step ? 'run' : 'idle'
+      const color = st === 'ok' ? '#458C4A' : st === 'run' ? '#0213B0' : '#C6CEE6'
+      const down = b.r !== a.r
+      return { id: `e${i}`, source: `n${i - 1}`, target: `n${i}`, type: 'flow', sourceHandle: down ? 'sb' : a.rev ? 'sl' : 'sr', targetHandle: down ? 'tt' : a.rev ? 'tr' : 'tl', data: { st }, markerEnd: { type: MarkerType.ArrowClosed, color } }
     })
-    return { nodes: [...ln, ...sn], edges: es }
-  }, [story, lanes, step, picked, boardW]) // eslint-disable-line
+    return { nodes: sn, edges: es }
+  }, [story, step, picked, cols]) // eslint-disable-line
 
-  useEffect(() => {
-    const i = Math.min(Math.max(step, 0), total - 1)
-    box.current?.scrollTo({ left: Math.max(0, (14 + i * CW) * zoom - 160), behavior: 'smooth' })
-  }, [step]) // eslint-disable-line
-
-  const cur = story.nodes[picked ?? Math.min(Math.max(step, 0), total - 1)]
-  const play = () => { if (step >= total || step < 0) setStep(0); setPlaying(true) }
+  const cur = story.nodes[Math.min(picked ?? step, total - 1)]
+  const used = (['user', 'admin', 'sys', 'pmc'] as Lane[]).filter((l) => story.nodes.some((n) => n.lane === l))
   return (
     <>
-      <PageHead title="Luồng nghiệp vụ" meta={<span>Bấm chạy để xem từng bước.</span>} />
+      <PageHead title="Luồng nghiệp vụ" meta={<span>Tự chạy liên tục. Bấm vào một bước để dừng tại đó.</span>} />
       <Flex gap={8} wrap style={{ marginBottom: 14 }}>
         {STORIES.map((s) => <button key={s.id} className={`pill${s.id === sid ? ' on' : ''}`} onClick={() => setSid(s.id)}>{s.title}</button>)}
       </Flex>
       <div className="flow-card">
-        <Flex justify="space-between" align="center" gap={12} wrap style={{ marginBottom: 12 }}>
-          <div><b style={{ fontSize: 16 }}>{story.title}</b><div className="muted small">{story.goal}</div></div>
-          <Flex gap={8}>
-            {playing ? <Button icon={<PauseOutlined />} onClick={() => setPlaying(false)}>Tạm dừng</Button> : <Button type="primary" icon={<CaretRightOutlined />} onClick={play}>{step >= total ? 'Chạy lại' : step < 0 ? 'Chạy' : 'Tiếp tục'}</Button>}
-            <Button icon={<ReloadOutlined />} disabled={step < 0} onClick={() => { setPlaying(false); setStep(-1) }}>Đặt lại</Button>
-          </Flex>
-        </Flex>
-        <div ref={box} className="flow-scroll">
-          <div style={{ width: boardW * zoom, height }}>
-            <ReactFlow key={`${sid}-${zoom.toFixed(2)}`} nodes={nodes} edges={edges} nodeTypes={types} edgeTypes={edgeTypes} defaultViewport={{ x: 0, y: 0, zoom }} minZoom={zoom} maxZoom={zoom}
-              nodesConnectable={false} nodesDraggable={false} elementsSelectable={false} panOnDrag={false} zoomOnScroll={false} zoomOnPinch={false} zoomOnDoubleClick={false} preventScrolling={false} proOptions={{ hideAttribution: true }}>
-              <Background gap={22} color="#EEF2FB" />
-            </ReactFlow>
+        <div ref={box} className="canvas" style={{ height }}>
+          <div className="cv-top">
+            <div><b style={{ fontSize: 17 }}>{story.title}</b><div className="muted small">{story.goal}</div></div>
+            <Flex gap={12} align="center" wrap>
+              {used.map((l) => <span key={l} className="small" style={{ color: LANE[l].color }}>● {LANE[l].name}</span>)}
+              <Button size="small" type="text" icon={playing ? <PauseCircleOutlined /> : <PlayCircleOutlined />} onClick={() => { setPicked(null); setPlaying(!playing) }}>{playing ? 'Dừng' : 'Chạy tiếp'}</Button>
+            </Flex>
           </div>
+          <ReactFlow key={`${sid}-${cols}-${Math.round(w / 100)}`} nodes={nodes} edges={edges} nodeTypes={types} edgeTypes={edgeTypes} fitView fitViewOptions={{ padding: 0.12, maxZoom: 1.1 }} minZoom={0.4} maxZoom={1.2}
+            nodesConnectable={false} nodesDraggable={false} elementsSelectable={false} panOnDrag={false} zoomOnScroll={false} zoomOnPinch={false} zoomOnDoubleClick={false} preventScrolling={false} proOptions={{ hideAttribution: true }}>
+            <Background variant={BackgroundVariant.Dots} gap={22} size={1.4} color="#D5DCEF" />
+          </ReactFlow>
         </div>
         <Flex align="center" justify="space-between" gap={12} wrap style={{ marginTop: 12 }}>
           <span><b>{cur.title}</b> <span className="muted">· {cur.sub}</span></span>
