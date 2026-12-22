@@ -16,7 +16,7 @@ const LANE: Record<Lane, { name: string; color: string; bg: string }> = {
   user: { name: 'Người dùng', color: '#0213B0', bg: '#F3F6FF' },
   admin: { name: 'Quản trị viên', color: '#B25E09', bg: '#FFF7EC' },
   sys: { name: 'Hệ thống', color: '#2E7D32', bg: '#F2F9F2' },
-  pmc: { name: 'PMC', color: '#7B3FA0', bg: '#F8F2FB' },
+  pmc: { name: 'Nơi nhận', color: '#7B3FA0', bg: '#F8F2FB' },
 }
 const ICON: Record<string, ReactNode> = {
   ns: <TagOutlined />, link: <ApiOutlined />, data: <DatabaseOutlined />, out: <SendOutlined />, page: <LayoutOutlined />, on: <PlayCircleOutlined />, team: <TeamOutlined />,
@@ -78,7 +78,7 @@ const STORIES: Story[] = [
     ],
   },
   {
-    id: 'pmc', title: 'Gửi sang PMC', goal: 'Đưa danh sách khách vào PMC. Gán CTKM làm trong PMC.',
+    id: 'pmc', title: 'Gửi sang PMC', goal: 'Dùng cho CTKM. Đưa danh sách khách vào PMC, gán CTKM làm trong PMC.',
     nodes: [
       { lane: 'user', icon: 'out', title: 'Bật gửi PMC', sub: 'Làm sau khi đã có mã', to: '/' },
       { lane: 'sys', icon: 'safe', title: 'Kiểm tra dung lượng', sub: 'Quá lớn thì chia nhỏ', to: '/' },
@@ -86,6 +86,16 @@ const STORIES: Story[] = [
       { lane: 'pmc', icon: 'save', title: 'PMC nhận', sub: 'Lưu theo mã segment' },
       { lane: 'pmc', icon: 'code', title: 'Mã trong PMC', sub: 'Cần xác nhận ai tạo' },
       { lane: 'pmc', icon: 'gift', title: 'Gán vào CTKM', sub: 'Làm trong PMC' },
+    ],
+  },
+  {
+    id: 'crm', title: 'Gửi sang CRM', goal: 'Dùng khi không làm CTKM. Đưa danh sách khách sang CRM.',
+    nodes: [
+      { lane: 'user', icon: 'out', title: 'Bật gửi CRM', sub: 'Làm sau khi đã có mã', to: '/' },
+      { lane: 'sys', icon: 'safe', title: 'Kiểm tra dung lượng', sub: 'Quá lớn thì chia nhỏ', to: '/' },
+      { lane: 'sys', icon: 'send', title: 'Gửi danh sách', sub: 'Khách thêm và khách bớt' },
+      { lane: 'pmc', icon: 'save', title: 'CRM nhận', sub: 'Cập nhật danh sách khách' },
+      { lane: 'user', icon: 'ok', title: 'Dùng trong CRM', sub: 'Theo cách CRM đang làm' },
     ],
   },
   {
