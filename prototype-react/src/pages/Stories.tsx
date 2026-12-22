@@ -48,7 +48,7 @@ const STORIES: Story[] = [
       { lane: 'admin', icon: 'link', title: 'Kết nối', sub: 'Nguồn dữ liệu, nơi nhận', to: '/admin/connections' },
       { lane: 'sys', icon: 'safe', title: 'Kiểm tra kết nối', sub: 'Lỗi thì báo ngay' },
       { lane: 'admin', icon: 'data', title: 'Dữ liệu được dùng', sub: 'Thông tin, doanh số, CTTB', to: '/admin/sources' },
-      { lane: 'admin', icon: 'out', title: 'Nơi nhận', sub: 'PMC, Loyalty: làm sau được', to: '/admin/outputs' },
+      { lane: 'admin', icon: 'out', title: 'Nơi nhận', sub: 'PMC hoặc CRM: làm sau được', to: '/admin/outputs' },
       { lane: 'admin', icon: 'team', title: 'Lập page', sub: 'Gán dữ liệu và người dùng', to: '/admin/pages' },
       { lane: 'admin', icon: 'on', title: 'Mở cho dùng', sub: 'Page sang trạng thái hoạt động', to: '/admin/pages' },
     ],
