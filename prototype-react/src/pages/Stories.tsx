@@ -1,212 +1,224 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Background, Handle, MarkerType, Position, ReactFlow } from '@xyflow/react'
-import type { Edge, Node, NodeProps } from '@xyflow/react'
-import { Button, Card, Flex } from 'antd'
-import { CaretRightOutlined, PauseOutlined, ReloadOutlined } from '@ant-design/icons'
-import { FIXED } from '../components/Flows'
+import { BaseEdge, Background, Handle, MarkerType, Position, ReactFlow, getSmoothStepPath } from '@xyflow/react'
+import type { Edge, EdgeProps, Node, NodeProps } from '@xyflow/react'
+import { Button, Flex } from 'antd'
+import {
+  ApiOutlined, BellOutlined, CaretRightOutlined, CheckCircleOutlined, ClockCircleOutlined, CloudUploadOutlined, CopyOutlined, DatabaseOutlined, EditOutlined, EyeOutlined, FileSearchOutlined,
+  FilterOutlined, GiftOutlined, HistoryOutlined, InboxOutlined, LayoutOutlined, NumberOutlined, PauseOutlined, PlayCircleOutlined, ReloadOutlined, SafetyOutlined, SendOutlined,
+  SettingOutlined, StopOutlined, SyncOutlined, TagOutlined, TeamOutlined, UnorderedListOutlined, SaveOutlined, SwapOutlined, AppstoreOutlined,
+} from '@ant-design/icons'
 import { PageHead } from '../components/ui'
 
 type Lane = 'user' | 'admin' | 'sys' | 'pmc'
-const LANE: Record<Lane, { name: string; bg: string }> = {
-  user: { name: 'Người dùng (Marketing)', bg: '#F5F8FF' },
-  admin: { name: 'Quản trị viên', bg: '#FFF8F0' },
-  sys: { name: 'Hệ thống segment', bg: '#F4FAF4' },
-  pmc: { name: 'PMC', bg: '#F8F3FB' },
+const LANE: Record<Lane, { name: string; color: string; bg: string }> = {
+  user: { name: 'Người dùng', color: '#0213B0', bg: '#F3F6FF' },
+  admin: { name: 'Quản trị viên', color: '#B25E09', bg: '#FFF7EC' },
+  sys: { name: 'Hệ thống', color: '#2E7D32', bg: '#F2F9F2' },
+  pmc: { name: 'PMC', color: '#7B3FA0', bg: '#F8F2FB' },
 }
-interface SNode { id: string; lane: Lane; col: number; title: string; sub: string; note: string; to?: string }
-interface Story { id: string; title: string; who: string; goal: string; nodes: SNode[]; edges: [string, string, string?][] }
+const ICON: Record<string, ReactNode> = {
+  ns: <TagOutlined />, link: <ApiOutlined />, data: <DatabaseOutlined />, out: <SendOutlined />, page: <LayoutOutlined />, on: <PlayCircleOutlined />, team: <TeamOutlined />,
+  pick: <AppstoreOutlined />, filter: <FilterOutlined />, eye: <EyeOutlined />, edit: <EditOutlined />, code: <NumberOutlined />, calc: <SyncOutlined />, ok: <CheckCircleOutlined />,
+  list: <UnorderedListOutlined />, hist: <HistoryOutlined />, warn: <BellOutlined />, clock: <ClockCircleOutlined />, wait: <FileSearchOutlined />, diff: <SwapOutlined />, save: <SaveOutlined />,
+  send: <CloudUploadOutlined />, safe: <SafetyOutlined />, gift: <GiftOutlined />, sku: <InboxOutlined />, copy: <CopyOutlined />, stop: <StopOutlined />, set: <SettingOutlined />,
+}
+interface SNode { lane: Lane; icon: string; title: string; sub: string; to?: string }
+interface Story { id: string; title: string; goal: string; nodes: SNode[] }
 
 const STORIES: Story[] = [
   {
-    id: 'setup', title: 'Thiết lập nền tảng', who: 'Quản trị viên', goal: 'Chuẩn bị để người dùng tạo được segment: dữ liệu nguồn, nơi nhận và quyền.',
+    id: 'create', title: 'Tạo segment', goal: 'Từ điều kiện chọn khách đến một segment có mã riêng.',
     nodes: [
-      { id: 'a1', lane: 'admin', col: 0, title: 'Tạo namespace', sub: 'Ví dụ SFA_GT', note: 'Namespace gom các loại key của một nhóm khách hàng, ví dụ customer_code và original_customer_code.', to: '/admin/namespaces' },
-      { id: 'a2', lane: 'admin', col: 1, title: 'Khai báo kết nối', sub: 'ClickHouse, Kafka', note: 'Nhập địa chỉ ClickHouse (dữ liệu nguồn) và Kafka (nơi gửi output).', to: '/admin/connections' },
-      { id: 's1', lane: 'sys', col: 1, title: 'Kiểm tra kết nối', sub: 'Khi bấm lưu', note: 'Hệ thống thử kết nối ngay lúc lưu. Lỗi thì báo, không lưu kết nối hỏng.' },
-      { id: 'a3', lane: 'admin', col: 2, title: 'Khai báo nguồn dữ liệu', sub: '3 bảng: thông tin, doanh số, CTTB', note: 'Chọn bảng ClickHouse và các field được phép dùng làm điều kiện.', to: '/admin/sources' },
-      { id: 'a4', lane: 'admin', col: 3, title: 'Tạo output', sub: 'Topic và template tin nhắn', note: 'Output là nơi nhận kết quả, ví dụ PMC hoặc Loyalty. Có thể làm sau, không bắt buộc ở bước đầu.', to: '/admin/outputs' },
-      { id: 'a5', lane: 'admin', col: 4, title: 'Tạo page', sub: 'Gán nguồn, output, người dùng', note: 'Page là không gian làm việc: người dùng chỉ thấy nguồn và output của page mình được cấp quyền.', to: '/admin/pages' },
-      { id: 'a6', lane: 'admin', col: 5, title: 'Kích hoạt page', sub: 'DRAFT → ACTIVE', note: 'Page ACTIVE mới xuất hiện ở bước "Chọn page" khi tạo segment.', to: '/admin/pages' },
+      { lane: 'user', icon: 'page', title: 'Chọn page', sub: 'Nơi làm việc của bạn', to: '/new' },
+      { lane: 'user', icon: 'filter', title: 'Đặt điều kiện', sub: 'Thông tin, doanh số, CTTB', to: '/new' },
+      { lane: 'sys', icon: 'calc', title: 'Đếm thử', sub: 'Ra số khách ngay', to: '/new' },
+      { lane: 'user', icon: 'eye', title: 'Xem kết quả', sub: 'Chưa ổn thì sửa lại', to: '/new' },
+      { lane: 'user', icon: 'edit', title: 'Đặt tên và lịch', sub: 'Chọn SKU áp dụng', to: '/new' },
+      { lane: 'sys', icon: 'code', title: 'Cấp mã segment', sub: 'Mỗi segment một mã', to: '/new' },
+      { lane: 'sys', icon: 'list', title: 'Lập danh sách khách', sub: 'Lưu để dùng', to: '/new' },
+      { lane: 'user', icon: 'ok', title: 'Có segment', sub: 'Xem trong danh sách', to: '/' },
     ],
-    edges: [['a1', 'a2'], ['a2', 's1', 'lưu'], ['s1', 'a3'], ['a3', 'a4'], ['a4', 'a5'], ['a5', 'a6']],
   },
   {
-    id: 'create', title: 'Tạo segment mới', who: 'Marketing', goal: 'Từ điều kiện chọn khách hàng đến một segment có mã riêng và danh sách key.',
+    id: 'setup', title: 'Thiết lập', goal: 'Quản trị viên chuẩn bị để mọi người tạo được segment.',
     nodes: [
-      { id: 'u1', lane: 'user', col: 0, title: 'Chọn page', sub: 'Và loại key', note: 'Chỉ hiện page ACTIVE mà bạn được cấp quyền.', to: '/new' },
-      { id: 'u2', lane: 'user', col: 1, title: 'Dựng điều kiện', sub: '3 khối: cơ bản, doanh số, CTTB', note: 'Mỗi khối có thể thêm điều kiện và nhóm. Rule đầu của nhóm có thể đặt NOT, từ rule thứ hai chọn AND hoặc OR. Bên phải có diễn giải tiếng Việt và ước tính nhanh (số mô phỏng).', to: '/new' },
-      { id: 's1', lane: 'sys', col: 2, title: 'Chạy xem trước', sub: 'Bitmap trên ClickHouse', note: 'Dựng truy vấn theo từng nhóm, đếm key, lưu kết quả 30 phút.', to: '/new' },
-      { id: 'u3', lane: 'user', col: 3, title: 'Xem kết quả trước', sub: 'Số key, mẫu key, cần xác minh', note: 'Xem số key theo nhóm và một mẫu key. Chưa ổn thì quay lại sửa điều kiện.', to: '/new' },
-      { id: 'u4', lane: 'user', col: 4, title: 'Đặt tên, lịch, SKU', sub: 'Không chọn output ở bước này', note: 'Tên chỉ để hiển thị, mã là cố định. Có thể bật chạy theo lịch và chọn áp dụng cho SKU nào.', to: '/new' },
-      { id: 's2', lane: 'sys', col: 5, title: 'Sinh mã segment', sub: 'SEG-GT-xxxxxx', note: 'Mã tự tăng, duy nhất, không đổi. Dùng trong API và liên kết.' },
-      { id: 's3', lane: 'sys', col: 6, title: 'Build và lưu kết quả', sub: 'Bitmap + lịch sử lần chạy', note: 'Sao chép bitmap kết quả, ghi lần chạy đầu tiên. Xong là có segment, chưa gửi đi đâu.' },
-      { id: 'u5', lane: 'user', col: 7, title: 'Xem segment', sub: 'Có mã và số key', note: 'Mở trang chi tiết của segment vừa tạo.', to: '/' },
+      { lane: 'admin', icon: 'ns', title: 'Loại mã khách', sub: 'Khai báo nhóm khách', to: '/admin/namespaces' },
+      { lane: 'admin', icon: 'link', title: 'Kết nối', sub: 'Nguồn dữ liệu, nơi nhận', to: '/admin/connections' },
+      { lane: 'sys', icon: 'safe', title: 'Kiểm tra kết nối', sub: 'Lỗi thì báo ngay' },
+      { lane: 'admin', icon: 'data', title: 'Dữ liệu được dùng', sub: 'Thông tin, doanh số, CTTB', to: '/admin/sources' },
+      { lane: 'admin', icon: 'out', title: 'Nơi nhận', sub: 'PMC, Loyalty: làm sau được', to: '/admin/outputs' },
+      { lane: 'admin', icon: 'team', title: 'Lập page', sub: 'Gán dữ liệu và người dùng', to: '/admin/pages' },
+      { lane: 'admin', icon: 'on', title: 'Mở cho dùng', sub: 'Page sang trạng thái hoạt động', to: '/admin/pages' },
     ],
-    edges: [['u1', 'u2'], ['u2', 's1', 'Tiếp tục'], ['s1', 'u3'], ['u3', 'u4'], ['u4', 's2', 'Tạo'], ['s2', 's3'], ['s3', 'u5']],
   },
   {
-    id: 'track', title: 'Theo dõi segment', who: 'Marketing', goal: 'Tìm segment, xem kết quả, điều kiện và lịch sử chạy.',
+    id: 'track', title: 'Theo dõi', goal: 'Tìm segment, xem kết quả và lịch sử.',
     nodes: [
-      { id: 'u1', lane: 'user', col: 0, title: 'Mở danh sách', sub: 'Lọc, tìm, phân trang', note: 'Lọc theo vòng đời, loại, nhóm sở hữu, thẻ. Tìm theo mã hoặc tên.', to: '/' },
-      { id: 'u2', lane: 'user', col: 1, title: 'Mở chi tiết', sub: 'Bấm một dòng', note: 'Trang chi tiết có các tab: Kết quả, Điều kiện, Lịch sử chạy, Output và lịch, Ước tính suất, Liên kết.', to: '/' },
-      { id: 'u3', lane: 'user', col: 2, title: 'Tab Kết quả', sub: 'Cơ cấu và danh sách key', note: 'Cuộn ảo qua toàn bộ key, đi tới một mã cụ thể, lọc theo trạng thái.', to: '/' },
-      { id: 'u4', lane: 'user', col: 3, title: 'Tab Điều kiện', sub: 'Danh sách hoặc sơ đồ', note: 'Điều kiện của segment đã tạo không sửa được, muốn đổi thì nhân bản.', to: '/' },
-      { id: 'u5', lane: 'user', col: 4, title: 'Tab Lịch sử chạy', sub: '30 lần gần nhất', note: 'Mỗi lần chạy có số key thêm, bỏ, thời gian và trạng thái từng output.', to: '/history' },
-      { id: 's1', lane: 'sys', col: 4, title: 'Cảnh báo lỗi', sub: 'Output lỗi, tin quá 1 MB', note: 'Lần chạy lỗi được gom ở trang Lịch sử chạy để xử lý.', to: '/history' },
+      { lane: 'user', icon: 'list', title: 'Danh sách', sub: 'Lọc và tìm', to: '/' },
+      { lane: 'user', icon: 'pick', title: 'Mở segment', sub: 'Bấm một dòng', to: '/' },
+      { lane: 'user', icon: 'eye', title: 'Kết quả', sub: 'Số khách, danh sách khách', to: '/' },
+      { lane: 'user', icon: 'filter', title: 'Điều kiện', sub: 'Đọc lại cách chọn khách', to: '/' },
+      { lane: 'user', icon: 'hist', title: 'Lịch sử', sub: 'Các lần chạy gần nhất', to: '/history' },
+      { lane: 'sys', icon: 'warn', title: 'Báo lỗi', sub: 'Lần chạy lỗi được gom lại', to: '/history' },
     ],
-    edges: [['u1', 'u2'], ['u2', 'u3'], ['u3', 'u4'], ['u4', 'u5'], ['u5', 's1', 'nếu lỗi']],
   },
   {
-    id: 'refresh', title: 'Làm mới theo lịch', who: 'Hệ thống', goal: 'Segment theo lịch tự cập nhật mỗi ngày mà không làm nghẽn ClickHouse.',
+    id: 'refresh', title: 'Làm mới theo lịch', goal: 'Segment tự cập nhật theo lịch.',
     nodes: [
-      { id: 'u1', lane: 'user', col: 0, title: 'Bật chạy theo lịch', sub: 'Cron: hằng ngày, tuần, tháng', note: 'Đặt ở bước Cấu hình khi tạo. Có cảnh báo nếu giờ chạy sớm hơn lúc dữ liệu nguồn sẵn sàng.', to: '/new' },
-      { id: 's1', lane: 'sys', col: 1, title: 'Đến giờ chạy', sub: 'Theo cron', note: 'Đây là mô hình đề xuất. Cần xác nhận với team Data cách lập lịch thật.' },
-      { id: 's2', lane: 'sys', col: 2, title: 'Chờ dữ liệu nguồn', sub: 'Sẵn sàng 06:00, chạy từ 06:30', note: 'Giả định: dữ liệu về lúc 06:00, chừa đệm 30 phút. Cần xác nhận với Data.', to: '/schedule' },
-      { id: 's3', lane: 'sys', col: 3, title: 'Xếp hàng build', sub: 'Tối đa 6 build đồng thời', note: 'Dàn đều lịch để không dồn nhiều build cùng phút. Con số 6 là giả định.', to: '/schedule' },
-      { id: 's4', lane: 'sys', col: 4, title: 'Build lại bitmap', sub: 'Tính lại điều kiện', note: 'Chạy lại toàn bộ điều kiện trên dữ liệu mới.' },
-      { id: 's5', lane: 'sys', col: 5, title: 'So với lần trước', sub: 'Thêm và bỏ bao nhiêu key', note: 'Chỉ phần thay đổi (thêm, bỏ) cần gửi đi.' },
-      { id: 's6', lane: 'sys', col: 6, title: 'Lưu lịch sử', sub: 'Số key, thời gian, trạng thái', note: 'Ghi vào Lịch sử chạy của segment.', to: '/history' },
-      { id: 'u2', lane: 'user', col: 6, title: 'Xem kết quả', sub: 'Số key mới nhất', note: 'Người dùng thấy số key và biểu đồ xu hướng đã cập nhật.', to: '/' },
+      { lane: 'user', icon: 'clock', title: 'Đặt lịch', sub: 'Hằng ngày, tuần, tháng', to: '/new' },
+      { lane: 'sys', icon: 'clock', title: 'Đến giờ', sub: 'Tự bắt đầu' },
+      { lane: 'sys', icon: 'wait', title: 'Chờ dữ liệu mới', sub: 'Chạy sau 06:30', to: '/schedule' },
+      { lane: 'sys', icon: 'set', title: 'Xếp lượt', sub: 'Không chạy dồn một lúc', to: '/schedule' },
+      { lane: 'sys', icon: 'calc', title: 'Tính lại', sub: 'Theo điều kiện cũ' },
+      { lane: 'sys', icon: 'diff', title: 'So với lần trước', sub: 'Thêm và bớt bao nhiêu khách' },
+      { lane: 'sys', icon: 'save', title: 'Lưu lịch sử', sub: 'Ghi lại lần chạy', to: '/history' },
+      { lane: 'user', icon: 'eye', title: 'Xem số mới', sub: 'Số khách đã cập nhật', to: '/' },
     ],
-    edges: [['u1', 's1'], ['s1', 's2'], ['s2', 's3'], ['s3', 's4'], ['s4', 's5'], ['s5', 's6'], ['s6', 'u2']],
   },
   {
-    id: 'pmc', title: 'Đồng bộ segment sang PMC', who: 'Marketing và PMC', goal: 'Đưa mã khách hàng của segment vào PMC để làm CTKM. Việc gán CTKM làm trong PMC.',
+    id: 'pmc', title: 'Gửi sang PMC', goal: 'Đưa danh sách khách vào PMC. Gán CTKM làm trong PMC.',
     nodes: [
-      { id: 'u1', lane: 'user', col: 0, title: 'Bật output PMC', sub: 'Trong trang segment', note: 'Cấu hình output sau khi đã có mã, không làm lúc tạo.', to: '/' },
-      { id: 's1', lane: 'sys', col: 1, title: 'Kiểm tra kích thước', sub: 'Tin nhắn Kafka tối đa 1 MB', note: 'Danh sách key dài thì chia lô, hoặc dùng template bitmap.', to: '/' },
-      { id: 's2', lane: 'sys', col: 2, title: 'Gửi tin nhắn Kafka', sub: 'PMC_UPSERT_SEGMENT_EVENT', note: 'Nội dung: segmentCode, tntInstId, values (thêm), removalValues (bỏ).' },
-      { id: 'p1', lane: 'pmc', col: 3, title: 'Consumer nhận tin', sub: 'UpdateSegmentAndSegmentValue', note: 'Đã đọc trong mã PMC: mỗi tin xử lý một truy vấn IN trên toàn bộ giá trị rồi saveAll. Lỗi chỉ ghi log, không báo ngược.' },
-      { id: 'p2', lane: 'pmc', col: 4, title: 'Ghi segment_value_t', sub: 'Chia 10 phân vùng theo mã', note: 'Phân vùng theo cluster = giá trị băm của mã segment. Xóa là xóa mềm.' },
-      { id: 'p3', lane: 'pmc', col: 5, title: 'Tạo mã segment trong PMC', sub: 'Cần xác nhận cách làm', note: 'PMC tạo segment qua GraphQL prom_createSegment. Chưa biết hệ thống ngoài có được gọi không, cần hỏi team PMC.' },
-      { id: 'p4', lane: 'pmc', col: 6, title: 'Gán vào CTKM', sub: 'Làm trực tiếp trong PMC', note: 'Chương trình tham chiếu segment bằng mã. Công cụ này không gán CTKM.' },
+      { lane: 'user', icon: 'out', title: 'Bật gửi PMC', sub: 'Làm sau khi đã có mã', to: '/' },
+      { lane: 'sys', icon: 'safe', title: 'Kiểm tra dung lượng', sub: 'Quá lớn thì chia nhỏ', to: '/' },
+      { lane: 'sys', icon: 'send', title: 'Gửi danh sách', sub: 'Khách thêm và khách bớt' },
+      { lane: 'pmc', icon: 'save', title: 'PMC nhận', sub: 'Lưu theo mã segment' },
+      { lane: 'pmc', icon: 'code', title: 'Mã trong PMC', sub: 'Cần xác nhận ai tạo' },
+      { lane: 'pmc', icon: 'gift', title: 'Gán vào CTKM', sub: 'Làm trong PMC' },
     ],
-    edges: [['u1', 's1'], ['s1', 's2'], ['s2', 'p1', 'Kafka'], ['p1', 'p2'], ['p2', 'p3'], ['p3', 'p4']],
   },
   {
-    id: 'sku', title: 'Bộ SKU và áp dụng SKU', who: 'Marketing', goal: 'Dùng lại một danh sách SKU nhiều lần và ghi rõ segment dùng cho SKU nào.',
+    id: 'sku', title: 'Bộ SKU', goal: 'Dùng lại một danh sách SKU nhiều lần.',
     nodes: [
-      { id: 'u1', lane: 'user', col: 0, title: 'Dán danh sách SKU', sub: 'Từ Excel', note: 'Mỗi mã một dòng, hoặc ngăn cách bằng dấu phẩy, tab, khoảng trắng.', to: '/sku' },
-      { id: 's1', lane: 'sys', col: 1, title: 'Kiểm tra mã', sub: 'Trùng, không có trong danh mục', note: 'Mã trùng tự bỏ. Mã không có trong danh mục được báo để bỏ hoặc sửa.', to: '/sku' },
-      { id: 'u2', lane: 'user', col: 2, title: 'Lưu bộ SKU', sub: 'Có phiên bản', note: 'Lưu lại tạo phiên bản mới (v1, v2...).', to: '/sku' },
-      { id: 'u3', lane: 'user', col: 3, title: 'Dùng trong điều kiện', sub: 'Nút "Bộ SKU" ở field SKU', note: 'Chèn các mã của bộ vào ô SKU của rule doanh số.', to: '/new' },
-      { id: 'u4', lane: 'user', col: 4, title: 'Áp dụng cho SKU', sub: 'Bước Cấu hình', note: 'Chọn tất cả SKU, theo bộ, hoặc dán danh sách riêng.', to: '/new' },
-      { id: 's2', lane: 'sys', col: 5, title: 'Ghi phạm vi SKU', sub: 'Lưu cùng segment', note: 'Để khi làm CTKM trong PMC biết segment này dành cho SKU nào.' },
+      { lane: 'user', icon: 'copy', title: 'Dán danh sách SKU', sub: 'Dán từ Excel', to: '/sku' },
+      { lane: 'sys', icon: 'safe', title: 'Kiểm tra mã', sub: 'Bỏ mã trùng và mã sai', to: '/sku' },
+      { lane: 'user', icon: 'save', title: 'Lưu bộ SKU', sub: 'Có phiên bản', to: '/sku' },
+      { lane: 'user', icon: 'filter', title: 'Dùng trong điều kiện', sub: 'Nút Bộ SKU ở ô SKU', to: '/new' },
+      { lane: 'user', icon: 'sku', title: 'Chọn SKU áp dụng', sub: 'Tất cả, theo bộ, hoặc dán', to: '/new' },
+      { lane: 'sys', icon: 'ok', title: 'Ghi vào segment', sub: 'Để làm CTKM đúng SKU' },
     ],
-    edges: [['u1', 's1'], ['s1', 'u2'], ['u2', 'u3'], ['u3', 'u4'], ['u4', 's2']],
   },
   {
-    id: 'life', title: 'Nhân bản và ngừng segment', who: 'Marketing', goal: 'Đổi điều kiện bằng cách nhân bản, và ngừng segment không dùng nữa.',
+    id: 'life', title: 'Sửa và ngừng', goal: 'Điều kiện không sửa trực tiếp. Muốn đổi thì nhân bản.',
     nodes: [
-      { id: 'u1', lane: 'user', col: 0, title: 'Mở segment', sub: 'Từ danh sách', note: 'Điều kiện của segment đã tạo không sửa trực tiếp.', to: '/' },
-      { id: 'u2', lane: 'user', col: 1, title: 'Nhân bản', sub: 'Sao chép điều kiện', note: 'Mở wizard ở bước điều kiện với điều kiện cũ để chỉnh.', to: '/new' },
-      { id: 's1', lane: 'sys', col: 2, title: 'Tạo segment mới', sub: 'Mã mới, tên mới', note: 'Segment gốc giữ nguyên.' },
-      { id: 'u3', lane: 'user', col: 1, title: 'Đổi tên hiển thị', sub: 'Mã không đổi', note: 'Tên từ 3 đến 120 ký tự.', to: '/' },
-      { id: 'u4', lane: 'user', col: 2, title: 'Ngừng segment', sub: 'Có hộp xác nhận', note: 'Nhắc kiểm tra trong PMC xem CTKM nào đang dùng mã này.', to: '/' },
-      { id: 's2', lane: 'sys', col: 3, title: 'Dừng lịch và output', sub: 'Giữ lại lịch sử', note: 'Sau khi ngừng, segment không chạy theo lịch và không gửi output.' },
+      { lane: 'user', icon: 'pick', title: 'Mở segment', sub: 'Từ danh sách', to: '/' },
+      { lane: 'user', icon: 'edit', title: 'Đổi tên', sub: 'Mã không đổi', to: '/' },
+      { lane: 'user', icon: 'copy', title: 'Nhân bản', sub: 'Chép điều kiện để chỉnh', to: '/new' },
+      { lane: 'sys', icon: 'code', title: 'Tạo bản mới', sub: 'Mã mới, bản cũ giữ nguyên' },
+      { lane: 'user', icon: 'stop', title: 'Ngừng bản cũ', sub: 'Kiểm tra CTKM trong PMC trước', to: '/' },
+      { lane: 'sys', icon: 'ok', title: 'Dừng chạy và gửi', sub: 'Lịch sử vẫn giữ' },
     ],
-    edges: [['u1', 'u2'], ['u2', 's1'], ['u1', 'u3'], ['u3', 'u4'], ['u4', 's2']],
   },
 ]
 
 type St = 'idle' | 'run' | 'ok'
-type SData = { n: SNode; st: St; picked: boolean; pick: () => void }
+type SData = { n: SNode; st: St; pick: () => void; picked: boolean }
 function StepNode({ data }: NodeProps<Node<SData>>) {
-  const { n, st, picked, pick } = data
-  const tag = { user: 'Người dùng', admin: 'Quản trị', sys: 'Hệ thống', pmc: 'PMC' }[n.lane]
+  const { n, st, pick, picked } = data
+  const L = LANE[n.lane]
   return (
-    <div className={`fnode ${st}`} onClick={pick} style={{ width: 200, cursor: 'pointer', outline: picked ? '2px solid #0213B0' : undefined, opacity: st === 'idle' ? 0.72 : 1 }}>
+    <div className={`sn ${st}${picked ? ' picked' : ''}`} style={{ ['--c' as string]: L.color }} onClick={pick}>
       <Handle type="target" position={Position.Left} /><Handle type="source" position={Position.Right} />
-      <div className="faint small" style={{ marginBottom: 2 }}>{tag}</div>
-      <h4>{n.title}</h4>
-      <div className="sub">{n.sub}</div>
+      <span className="sn-ic">{st === 'ok' ? <CheckCircleOutlined /> : ICON[n.icon]}</span>
+      <div className="sn-tx"><b>{n.title}</b><span>{n.sub}</span></div>
     </div>
   )
 }
-function LaneNode({ data }: NodeProps<Node<{ label: string; w: number; h: number; bg: string }>>) {
-  return <div style={{ width: data.w, height: data.h, background: data.bg, borderRadius: 8, border: '1px solid #E4E9F6', padding: '6px 12px', fontSize: 12, color: '#6B7192', fontWeight: 500 }}>{data.label}</div>
+function LaneNode({ data }: NodeProps<Node<{ lane: Lane; w: number; h: number }>>) {
+  const L = LANE[data.lane]
+  return <div className="sn-lane" style={{ width: data.w, height: data.h, background: L.bg, ['--c' as string]: L.color }}><i />{L.name}</div>
+}
+/** Cạnh có chấm chạy dọc đường khi bước đang diễn ra. */
+function FlowEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, markerEnd, data }: EdgeProps) {
+  const [path] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 14 })
+  const st = (data as { st: St }).st
+  const color = st === 'ok' ? '#458C4A' : st === 'run' ? '#0213B0' : '#C6CEE6'
+  return (
+    <>
+      <BaseEdge id={id} path={path} markerEnd={markerEnd} style={{ stroke: color, strokeWidth: st === 'idle' ? 1.6 : 2.4, strokeDasharray: st === 'run' ? '6 5' : undefined }} />
+      {st === 'run' && <circle r="5" fill="#0213B0"><animateMotion dur="1s" repeatCount="indefinite" path={path} /></circle>}
+    </>
+  )
 }
 const types = { step: StepNode, lane: LaneNode }
-const LH = 150, CW = 232
+const edgeTypes = { flow: FlowEdge }
+const LH = 118, CW = 206, NW = 184
 
 export default function Stories() {
   const nav = useNavigate()
-  const [sid, setSid] = useState(STORIES[1].id)
+  const [sid, setSid] = useState(STORIES[0].id)
   const story = STORIES.find((s) => s.id === sid)!
-  const [step, setStep] = useState(-1) // -1: chưa chạy, n: đang ở bước n, nodes.length: xong
-  const [playing, setPlaying] = useState(false)
-  const [picked, setPicked] = useState<string | null>(null)
-  const timer = useRef<number | undefined>(undefined)
-  const box = useRef<HTMLDivElement>(null)
-  const boardW = (Math.max(...story.nodes.map((n) => n.col)) + 1) * CW + 40
   const total = story.nodes.length
+  const [step, setStep] = useState(-1)
+  const [playing, setPlaying] = useState(false)
+  const [picked, setPicked] = useState<number | null>(null)
+  const [w, setW] = useState(1000)
+  const box = useRef<HTMLDivElement>(null)
+  const timer = useRef<number | undefined>(undefined)
 
   useEffect(() => { setStep(-1); setPlaying(false); setPicked(null) }, [sid])
   useEffect(() => {
     window.clearInterval(timer.current)
     if (!playing) return
-    timer.current = window.setInterval(() => setStep((s) => { if (s + 1 >= total) { setPlaying(false); return total } return s + 1 }), 1300)
+    timer.current = window.setInterval(() => setStep((s) => { if (s + 1 >= total) { setPlaying(false); return total } return s + 1 }), 1200)
     return () => window.clearInterval(timer.current)
   }, [playing, total])
-
   useEffect(() => {
-    const n = story.nodes[Math.min(Math.max(step, 0), total - 1)]
-    box.current?.scrollTo({ left: Math.max(0, n.col * CW - 220), behavior: 'smooth' })
-  }, [step]) // eslint-disable-line
+    const el = box.current; if (!el) return
+    const ro = new ResizeObserver(() => setW(el.clientWidth)); ro.observe(el); setW(el.clientWidth)
+    return () => ro.disconnect()
+  }, [])
+
   const lanes = useMemo(() => (['user', 'admin', 'sys', 'pmc'] as Lane[]).filter((l) => story.nodes.some((n) => n.lane === l)), [story])
-  const stOf = (i: number): St => (i < step || step >= total ? 'ok' : i === step ? 'run' : 'idle')
+  const boardW = total * CW + 24
+  const zoom = Math.min(1, Math.max(0.85, w / boardW))
+  const height = lanes.length * LH * zoom + 8
+  const stOf = (i: number): St => (step >= total || i < step ? 'ok' : i === step ? 'run' : 'idle')
+
   const { nodes, edges } = useMemo(() => {
-    const maxCol = Math.max(...story.nodes.map((n) => n.col))
-    const w = (maxCol + 1) * CW + 40
-    const ln: Node[] = lanes.map((l, i) => ({ id: `lane-${l}`, type: 'lane', position: { x: -20, y: i * LH }, data: { label: LANE[l].name, w, h: LH - 10, bg: LANE[l].bg }, draggable: false, selectable: false, zIndex: -1 }))
-    const order = new Map(story.nodes.map((n, i) => [n.id, i]))
-    const sn: Node[] = story.nodes.map((n, i) => ({ id: n.id, type: 'step', position: { x: n.col * CW, y: lanes.indexOf(n.lane) * LH + 34 }, data: { n, st: stOf(i), picked: picked === n.id, pick: () => { setPicked(n.id) } } }))
-    const es: Edge[] = story.edges.map(([a, b, label]) => {
-      const ti = order.get(b) ?? 0
-      const done = ti < step || step >= total, now = ti === step
-      const color = done ? '#458C4A' : now ? '#0213B0' : '#B8C2DE'
-      return { id: `${a}-${b}`, source: a, target: b, type: 'smoothstep', label, animated: now, style: { stroke: color, strokeWidth: now ? 2.4 : 1.8 }, labelStyle: { fontSize: 11, fill: '#4A5073' }, labelBgPadding: [4, 2], markerEnd: { type: MarkerType.ArrowClosed, color } }
+    const ln: Node[] = lanes.map((l, i) => ({ id: `lane-${l}`, type: 'lane', position: { x: 0, y: i * LH }, data: { lane: l, w: boardW, h: LH - 8 }, draggable: false, selectable: false, zIndex: -1 }))
+    const sn: Node[] = story.nodes.map((n, i) => ({ id: `n${i}`, type: 'step', position: { x: 14 + i * CW, y: lanes.indexOf(n.lane) * LH + 30 }, data: { n, st: stOf(i), picked: picked === i, pick: () => setPicked(i) }, width: NW }))
+    const es: Edge[] = story.nodes.slice(1).map((_, k) => {
+      const i = k + 1, st = stOf(i) === 'run' ? 'run' : step >= total || i < step ? 'ok' : 'idle'
+      return { id: `e${i}`, source: `n${i - 1}`, target: `n${i}`, type: 'flow', data: { st }, markerEnd: { type: MarkerType.ArrowClosed, color: st === 'ok' ? '#458C4A' : st === 'run' ? '#0213B0' : '#C6CEE6' } }
     })
     return { nodes: [...ln, ...sn], edges: es }
-  }, [story, lanes, step, picked]) // eslint-disable-line
+  }, [story, lanes, step, picked, boardW]) // eslint-disable-line
 
-  const sel = story.nodes.find((n) => n.id === picked) ?? story.nodes[Math.min(Math.max(step, 0), total - 1)]
+  useEffect(() => {
+    const i = Math.min(Math.max(step, 0), total - 1)
+    box.current?.scrollTo({ left: Math.max(0, (14 + i * CW) * zoom - 160), behavior: 'smooth' })
+  }, [step]) // eslint-disable-line
+
+  const cur = story.nodes[picked ?? Math.min(Math.max(step, 0), total - 1)]
   const play = () => { if (step >= total || step < 0) setStep(0); setPlaying(true) }
   return (
     <>
-      <PageHead title="Luồng nghiệp vụ" meta={<span>Các luồng theo từng user story. Bấm chạy để xem từng bước, bấm vào một bước để xem chi tiết.</span>} />
-      <Flex gap={8} wrap style={{ marginBottom: 16 }}>
-        {STORIES.map((s) => <Button key={s.id} type={s.id === sid ? 'primary' : 'default'} onClick={() => setSid(s.id)}>{s.title}</Button>)}
+      <PageHead title="Luồng nghiệp vụ" meta={<span>Bấm chạy để xem từng bước.</span>} />
+      <Flex gap={8} wrap style={{ marginBottom: 14 }}>
+        {STORIES.map((s) => <button key={s.id} className={`pill${s.id === sid ? ' on' : ''}`} onClick={() => setSid(s.id)}>{s.title}</button>)}
       </Flex>
-      <Card title={<div><div style={{ fontSize: 16 }}>{story.title} <span className="faint small" style={{ fontWeight: 400 }}>· {story.who}</span></div><div className="muted small" style={{ fontWeight: 400 }}>{story.goal}</div></div>}
-        extra={<Flex gap={8}>
-          {playing ? <Button icon={<PauseOutlined />} onClick={() => setPlaying(false)}>Tạm dừng</Button> : <Button type="primary" icon={<CaretRightOutlined />} onClick={play}>{step >= total ? 'Chạy lại' : step < 0 ? 'Chạy mô phỏng' : 'Tiếp tục'}</Button>}
-          <Button icon={<ReloadOutlined />} onClick={() => { setPlaying(false); setStep(-1) }} disabled={step < 0}>Đặt lại</Button>
-        </Flex>} styles={{ header: { minHeight: 64 } }} style={{ marginBottom: 16 }}>
-        <div ref={box} style={{ overflowX: 'auto', border: '1px solid var(--line)', borderRadius: 8, background: '#fff' }}>
-          <div style={{ width: boardW, height: lanes.length * LH + 10 }}>
-            <ReactFlow nodes={nodes} edges={edges} nodeTypes={types} defaultViewport={{ x: 20, y: 6, zoom: 1 }} minZoom={1} maxZoom={1} nodesConnectable={false} {...FIXED} proOptions={{ hideAttribution: true }}>
-              <Background gap={20} color="#EEF2FB" />
+      <div className="flow-card">
+        <Flex justify="space-between" align="center" gap={12} wrap style={{ marginBottom: 12 }}>
+          <div><b style={{ fontSize: 16 }}>{story.title}</b><div className="muted small">{story.goal}</div></div>
+          <Flex gap={8}>
+            {playing ? <Button icon={<PauseOutlined />} onClick={() => setPlaying(false)}>Tạm dừng</Button> : <Button type="primary" icon={<CaretRightOutlined />} onClick={play}>{step >= total ? 'Chạy lại' : step < 0 ? 'Chạy' : 'Tiếp tục'}</Button>}
+            <Button icon={<ReloadOutlined />} disabled={step < 0} onClick={() => { setPlaying(false); setStep(-1) }}>Đặt lại</Button>
+          </Flex>
+        </Flex>
+        <div ref={box} className="flow-scroll">
+          <div style={{ width: boardW * zoom, height }}>
+            <ReactFlow key={`${sid}-${zoom.toFixed(2)}`} nodes={nodes} edges={edges} nodeTypes={types} edgeTypes={edgeTypes} defaultViewport={{ x: 0, y: 0, zoom }} minZoom={zoom} maxZoom={zoom}
+              nodesConnectable={false} nodesDraggable={false} elementsSelectable={false} panOnDrag={false} zoomOnScroll={false} zoomOnPinch={false} zoomOnDoubleClick={false} preventScrolling={false} proOptions={{ hideAttribution: true }}>
+              <Background gap={22} color="#EEF2FB" />
             </ReactFlow>
           </div>
         </div>
-      </Card>
-      <div className="eq c2">
-        <Card title="Các bước">
-          <ol style={{ margin: 0, paddingLeft: 20, display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {story.nodes.map((n, i) => (
-              <li key={n.id} onClick={() => setPicked(n.id)} style={{ cursor: 'pointer', color: stOf(i) === 'idle' ? '#6B7192' : '#14183A', fontWeight: stOf(i) === 'run' ? 600 : 400 }}>
-                {n.title} <span className="faint small">· {n.sub}</span>
-              </li>
-            ))}
-          </ol>
-        </Card>
-        <Card title={sel.title}>
-          <div className="faint small" style={{ marginBottom: 6 }}>{LANE[sel.lane].name}</div>
-          <p style={{ margin: '0 0 12px' }}>{sel.note}</p>
-          {sel.to && <Button onClick={() => nav(sel.to!)}>Mở màn hình liên quan</Button>}
-        </Card>
+        <Flex align="center" justify="space-between" gap={12} wrap style={{ marginTop: 12 }}>
+          <span><b>{cur.title}</b> <span className="muted">· {cur.sub}</span></span>
+          {cur.to && <Button size="small" onClick={() => nav(cur.to!)}>Mở màn hình</Button>}
+        </Flex>
       </div>
     </>
   )
