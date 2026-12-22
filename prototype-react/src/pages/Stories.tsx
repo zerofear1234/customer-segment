@@ -125,14 +125,14 @@ const STORIES: Story[] = [
 type St = 'idle' | 'run' | 'ok'
 type SData = { n: SNode; st: St; pick: () => void; picked: boolean; i: number }
 function StepNode({ data }: NodeProps<Node<SData>>) {
-  const { n, st, pick, picked, i } = data
+  const { n, st, pick, picked } = data
   const L = LANE[n.lane]
   return (
     <div className={`sn ${st}${picked ? ' picked' : ''}`} style={{ ['--c' as string]: L.color }} onClick={pick}>
       <Handle id="tl" type="target" position={Position.Left} /><Handle id="tr" type="target" position={Position.Right} /><Handle id="tt" type="target" position={Position.Top} />
       <Handle id="sr" type="source" position={Position.Right} /><Handle id="sl" type="source" position={Position.Left} /><Handle id="sb" type="source" position={Position.Bottom} />
       <span className="sn-ic">{st === 'ok' ? <CheckCircleOutlined /> : ICON[n.icon]}</span>
-      <div className="sn-tx"><span className="sn-no">Bước {i + 1} · {L.name}</span><b>{n.title}</b><span>{n.sub}</span></div>
+      <div className="sn-tx"><b>{n.title}</b>{(st === 'run' || picked) && <span className="sn-sub">{n.sub}</span>}</div>
       {st === 'run' && <i className="sn-bar" />}
     </div>
   )
@@ -198,14 +198,14 @@ export default function Stories() {
   const used = (['user', 'admin', 'sys', 'pmc'] as Lane[]).filter((l) => story.nodes.some((n) => n.lane === l))
   return (
     <>
-      <PageHead title="Luồng nghiệp vụ" meta={<span>Tự chạy liên tục. Bấm vào một bước để dừng tại đó.</span>} />
+      <PageHead title="Luồng nghiệp vụ" meta={<span>Bấm vào một bước để dừng.</span>} />
       <Flex gap={8} wrap style={{ marginBottom: 14 }}>
         {STORIES.map((s) => <button key={s.id} className={`pill${s.id === sid ? ' on' : ''}`} onClick={() => setSid(s.id)}>{s.title}</button>)}
       </Flex>
       <div className="flow-card">
         <div ref={box} className="canvas" style={{ height }}>
           <div className="cv-top">
-            <div><b style={{ fontSize: 17 }}>{story.title}</b><div className="muted small">{story.goal}</div></div>
+            <b style={{ fontSize: 17 }}>{story.title}</b>
             <Flex gap={12} align="center" wrap>
               {used.map((l) => <span key={l} className="small" style={{ color: LANE[l].color }}>● {LANE[l].name}</span>)}
               <Button size="small" type="text" icon={playing ? <PauseCircleOutlined /> : <PlayCircleOutlined />} onClick={() => { setPicked(null); setPlaying(!playing) }}>{playing ? 'Dừng' : 'Chạy tiếp'}</Button>
