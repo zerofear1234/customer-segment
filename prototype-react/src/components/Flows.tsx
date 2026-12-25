@@ -26,10 +26,10 @@ function GroupNode({ data }: NodeProps<Node<GData>>) {
   const { g, count } = data
   return (
     <div className={`fnode ${g.mode}`} style={{ minWidth: 260 }}>
-      <h4>{g.mode === 'out' ? 'NOT · ' : ''}{SRC[g.src].name}</h4>
+      <h4>{g.ref ? `Segment #${g.ref.id}` : SRC[g.src].name}</h4>
       {g.conds.map((c, i) => <div key={i} className="mono" style={{ padding: '1px 0' }}>{i > 0 ? (c.join === 'OR' ? 'OR ' : 'AND ') : ''}{ruleText(g, c)}</div>)}
       {!g.conds.length && <div className="sub">Chưa có điều kiện</div>}
-      <div className="sub" style={{ marginTop: 6 }}><span className="big" style={{ color: g.mode === 'out' ? 'var(--bad)' : 'var(--blue)' }}>{nf(count)}</span> keys</div>
+      <div className="sub" style={{ marginTop: 6 }}><span className="big" style={{ color: 'var(--blue)' }}>{nf(count)}</span> keys</div>
       <Handle type="source" position={Position.Right} />
     </div>
   )
@@ -54,7 +54,7 @@ export function ConditionFlow({ groups, conns }: { groups: Group[]; conns: ('AND
     const nodes: Node[] = groups.map((g, i) => ({ id: `g${i}`, type: 'cond', position: { x: 0, y: i * rowH }, data: { g, count: groupCount(g) } }))
     nodes.push({ id: 'r', type: 'result', position: { x: 520, y: Math.max(0, ((groups.length - 1) * rowH) / 2) }, data: { final: e.final, verify: e.verify, excluded: e.excluded } })
     const edges: Edge[] = groups.map((g, i) => {
-      const out = g.mode === 'out'
+      const out = false
       const lab = out ? 'NOT' : i === 0 || !groups.slice(0, i).some((x) => x.mode === 'in') ? '' : joinOf(groups, i) === 'OR' ? 'OR' : 'AND'
       return {
         id: `e${i}`, source: `g${i}`, target: 'r', label: lab, animated: false,
@@ -93,8 +93,8 @@ function StepNode({ data }: NodeProps<Node<PData>>) {
 }
 const pipeTypes = { step: StepNode }
 
-export function PipelineFlow({ states, outs, keys, approval, schedule, errors }: {
-  states: Record<string, NodeState>; outs: string[]; keys?: number; approval: boolean; schedule?: string; errors?: Record<string, string>
+export function PipelineFlow({ states, outs, keys, schedule, errors }: {
+  states: Record<string, NodeState>; outs: string[]; keys?: number; schedule?: string; errors?: Record<string, string>
 }) {
   const { nodes, edges } = useMemo(() => {
     const ns: Node[] = []; const es: Edge[] = []
@@ -105,10 +105,6 @@ export function PipelineFlow({ states, outs, keys, approval, schedule, errors }:
     add('build', 540, 70, { title: 'Build', sub: 'Sao chép bitmap, ghi thay đổi', state: states.build ?? 'idle', detail: keys !== undefined && states.build === 'ok' ? `${nf(keys)} key` : undefined })
     link('create', 'preview', states.preview === 'run'); link('preview', 'build', states.build === 'run')
     let prev = 'build'; let x = 810
-    if (approval) {
-      add('approve', x, 70, { title: 'Đối soát', sub: 'Tùy chọn, bạn tự xác nhận', state: states.approve ?? 'idle' })
-      link('build', 'approve', states.approve === 'run'); prev = 'approve'; x += 270
-    }
     const h = Math.max(1, outs.length)
     outs.forEach((o, i) => {
       const y = 70 + (i - (h - 1) / 2) * 120
@@ -116,7 +112,7 @@ export function PipelineFlow({ states, outs, keys, approval, schedule, errors }:
       link(prev, `o${i}`, states[`o${i}`] === 'run', states[`o${i}`] === 'bad')
     })
     return { nodes: ns, edges: es }
-  }, [states, outs, keys, approval, schedule, errors])
+  }, [states, outs, keys, schedule, errors])
   return (
     <FlowBox height={Math.max(200, outs.length * 120 + 100)}>
       <ReactFlow nodes={nodes} edges={edges} nodeTypes={pipeTypes} fitView fitViewOptions={{ padding: 0.12, maxZoom: 1 }} nodesConnectable={false} {...FIXED} proOptions={{ hideAttribution: true }}>

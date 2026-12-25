@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { seed } from './data'
 import type { Segment, Page, Output, Conn, Namespace, SkuSet, User, Group } from './data'
 
-export interface Draft { page: string; keyType: string; groups: Group[]; conns: ('AND' | 'OR')[]; cloned: string }
+export interface Draft { page: string; keyType: string; groups: Group[]; conns: ('AND' | 'OR')[]; cloned: string; editId?: number }
 
 interface State {
   role: 'admin' | 'user'

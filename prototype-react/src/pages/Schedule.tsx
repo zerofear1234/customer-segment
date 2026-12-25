@@ -22,7 +22,7 @@ export default function Schedule() {
   const parts = useMemo(() => {
     const m = new Map<number, { p: number; rows: number; n: number }>()
     for (let p = 10; p <= 100; p += 10) m.set(p, { p, rows: 0, n: 0 })
-    segs.filter((x) => x.lifecycle !== 'ngừng').forEach((x) => { const e = m.get(partitionOf(x.code))!; e.rows += x.keys; e.n++ })
+    segs.filter((x) => x.lifecycle !== 'Đã xóa').forEach((x) => { const e = m.get(partitionOf(x.code))!; e.rows += x.keys; e.n++ })
     return [...m.values()].map((x) => ({ ...x, name: `_${x.p}` }))
   }, [segs])
   const avgRows = parts.reduce((a, x) => a + x.rows, 0) / parts.length

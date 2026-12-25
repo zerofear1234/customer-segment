@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Alert, App, Button, Card, Checkbox, Descriptions, Drawer, Flex, Input, InputNumber, Modal, Segmented, Select, Table, Tabs, Tag } from 'antd'
-import { CheckOutlined, CopyOutlined, EditOutlined, ReloadOutlined, RedoOutlined, StopOutlined } from '@ant-design/icons'
+import { CheckOutlined, CopyOutlined, DownloadOutlined, EditOutlined, ReloadOutlined, RedoOutlined, StopOutlined } from '@ant-design/icons'
 import { useApp } from '../store'
 import { DATA_AS_OF, SRC, ruleText, scopeText, OUTLET_LABEL, bytes, cronText, describeGroup, estimate, groupCount, joinOf, msgSize, nf, nfc, positionsOf, posOfCode, rowAt, rowCtx } from '../data'
 import type { Row, Run, Segment } from '../data'
@@ -15,8 +15,8 @@ import type { VHandle } from '../components/VirtualRows'
 export const GroupsReadOnly = ({ s }: { s: Pick<Segment, 'groups' | 'conns'> }) => (
   <Flex vertical gap={10}>
     {s.groups.map((g, i) => (
-      <Card key={i} size="small" style={{ borderLeft: `4px solid ${g.mode === 'out' ? '#B73B1D' : '#0213B0'}` }}>
-        <Flex justify="space-between"><b>{i > 0 && g.mode === 'in' ? (joinOf(s.groups, i) === 'OR' ? 'OR · ' : 'AND · ') : ''}{g.mode === 'out' ? 'NOT' : ''} <span className="muted" style={{ fontWeight: 400 }}>· {SRC[g.src].name}</span></b><span className="faint small num">{nf(groupCount(g))} keys</span></Flex>
+      <Card key={i} size="small" style={{ borderLeft: '4px solid #0213B0' }}>
+        <Flex justify="space-between"><b>{i > 0 ? (joinOf(s.groups, i) === 'OR' ? 'OR · ' : 'AND · ') : ''}{g.ref ? `Segment #${g.ref.id} ${g.ref.name}` : SRC[g.src].name}</b><span className="faint small num">{nf(groupCount(g))} keys</span></Flex>
         {g.conds.map((c, j) => <div key={j} className="mono" style={{ padding: '3px 0' }}>{j > 0 && <span className="faint">{c.join === 'OR' ? 'OR' : 'AND'} </span>}{ruleText(g, c)}</div>)}
       </Card>
     ))}
@@ -26,7 +26,6 @@ export const GroupsReadOnly = ({ s }: { s: Pick<Segment, 'groups' | 'conns'> }) 
 function runStates(s: Segment, r: Run): { states: Record<string, NodeState>; errors: Record<string, string> } {
   const states: Record<string, NodeState> = { create: 'ok', preview: 'ok', build: r.status === 'ok' ? 'ok' : 'bad' }
   const errors: Record<string, string> = {}
-  if (s.approval) states.approve = s.status === 'wait' && r === s.runs[0] ? 'wait' : 'ok'
   s.outputs.forEach((o, i) => {
     const x = r.outs.find((y) => y.n === o)
     states[`o${i}`] = r.kind === 'Làm mới' ? 'idle' : x ? x.s : 'wait'
@@ -53,13 +52,13 @@ export default function SegmentDetail() {
   const [view, setView] = useState<'list' | 'flow'>('list'); const [rec, setRec] = useState(false); const [own, setOwn] = useState<number | null>(null)
   const vref = useRef<VHandle>(null)
   const e = useMemo(() => (seg ? estimate(seg.groups, seg.conns) : null), [seg])
-  const outExcl = seg?.groups.find((g) => g.mode === 'out')
   const ctx = useMemo(() => (seg && e ? rowCtx(e, 'Thuộc nhóm bị loại') : null), [seg, e]) // eslint-disable-line
   const pos = useMemo(() => (ctx && flt ? positionsOf(ctx, flt) : null), [ctx, flt])
   if (!seg || !e || !ctx) return <PageHead title="Không tìm thấy segment" />
   const total = pos ? pos.length : ctx.N
   const rowOf = (i: number) => rowAt(ctx, pos ? pos[i] : i)
   const last = seg.runs[0]; const { states, errors } = runStates(seg, last)
+  const editCond = () => { setDraft({ page: seg.page, keyType: seg.keyType, groups: JSON.parse(JSON.stringify(seg.groups)), conns: [], cloned: '', editId: seg.id }); nav('/new') }
   const clone = () => { setDraft({ page: seg.page, keyType: seg.keyType, groups: JSON.parse(JSON.stringify(seg.groups)), conns: [...seg.conns], cloned: seg.name }); nav('/new') }
   const rerun = async () => {
     if (busy) return
@@ -73,11 +72,11 @@ export default function SegmentDetail() {
     setRec(false); message.success(`Đã xác nhận khớp. Đã gửi output tới ${seg.outputs.length} nơi nhận.`)
   }
   const stop = () => Modal.confirm({
-    title: 'Ngừng sử dụng segment này?', okText: 'Ngừng sử dụng', cancelText: 'Hủy', okButtonProps: { danger: true },
-    content: <div><p>Segment đang gửi tới {seg.outputs.length} output. CTKM trong PMC có thể đang dùng mã {seg.code}, hãy kiểm tra trong PMC trước.</p><p style={{ margin: 0 }}>Sau khi ngừng, segment không chạy theo lịch và không gửi output nữa. Lịch sử vẫn giữ nguyên.</p></div>,
-    onOk: () => { patch(seg.id, { lifecycle: 'ngừng', status: 'off' }); message.success('Đã ngừng sử dụng segment.') },
+    title: 'Xóa segment này?', okText: 'Xóa', cancelText: 'Hủy', okButtonProps: { danger: true },
+    content: <div><p>Xóa mềm: segment chuyển sang trạng thái Đã xóa, lịch chạy dừng. Không xóa được khi đang chạy hoặc khi segment theo lịch khác đang dùng lại segment này.</p></div>,
+    onOk: () => { patch(seg.id, { lifecycle: 'Đã xóa', status: 'off' }); message.success('Đã xóa segment.') },
   })
-  const doRename = () => { const v = (rename ?? '').trim(); if (v.length < 3 || v.length > 120) return message.warning('Tên từ 3 đến 120 ký tự.'); patch(seg.id, { name: v }); setRename(null); message.success('Đã đổi tên hiển thị. Mã segment không đổi.') }
+  const doRename = () => { const v = (rename ?? '').trim(); if (!/^[A-Za-z0-9_-]{1,255}$/.test(v)) return message.warning('Tên chỉ gồm chữ, số, _ và -.'); patch(seg.id, { name: v }); setRename(null); message.success('Đã đổi tên. ID không đổi.') }
   const retry = (n: string) => { patch(seg.id, { runs: seg.runs.map((r, i) => (i === 0 ? { ...r, outs: r.outs.map((o) => (o.n === n ? { n, s: 'ok' as const } : o)) } : r)) }); message.success(`Đã gửi lại ${n}`) }
   const jump = () => {
     const p = posOfCode(ctx, goto); if (p < 0) return message.warning('Không tìm thấy mã này trong segment.')
@@ -86,7 +85,7 @@ export default function SegmentDetail() {
     setActive(idx); vref.current?.scrollToIndex(idx)
   }
   const checks = open ? seg.groups.flatMap((g) => g.conds.map((c) => {
-    const isOut = g.mode === 'out'; const sku = c.f === 'sku'
+    const isOut = false; const sku = false
     const res = open.st === 'ok' ? 1 : open.st === 'warn' ? (isOut && sku ? 0 : 1) : (isOut && sku ? -1 : 1)
     return { k: `${g.src}${c.f}`, name: (isOut ? 'NOT group · ' : '') + ruleText(g, c), res }
   })) : []
@@ -95,13 +94,14 @@ export default function SegmentDetail() {
   return (
     <>
       <PageHead crumbs={[{ title: 'Danh sách segment', onClick: () => nav('/') }, { title: seg.name }]} title={seg.name}
-        meta={<><span>Mã <b className="mono" style={{ cursor: 'pointer' }} title="Bấm để sao chép" onClick={() => { navigator.clipboard?.writeText(seg.code); message.success('Đã sao chép mã') }}>{seg.code}</b></span><span><Status tone={seg.status === 'wait' ? 'wait' : seg.status === 'off' ? 'off' : 'ok'}>{seg.status === 'wait' ? 'Chờ đối soát' : seg.lifecycle}</Status></span><span>Page <b>{seg.page}</b></span><span>{seg.sched ? <b>{cronText(seg.cron)}</b> : 'Segment tĩnh'}</span><span>SKU <b>{scopeText(seg.skuScope)}</b></span><span>Cập nhật <b>{DATA_AS_OF}</b></span></>}
+        meta={<><span>ID <b className="mono" style={{ cursor: 'pointer' }} title="Bấm để sao chép" onClick={() => { navigator.clipboard?.writeText(seg.code); message.success('Đã sao chép mã') }}>{seg.code}</b></span><span><Status tone={seg.lifecycle === 'Hoạt động' ? 'ok' : seg.lifecycle === 'Lỗi' ? 'bad' : 'off'}>{seg.lifecycle}</Status></span><span>Page <b>{seg.page}</b></span><span>{seg.sched ? <b>{cronText(seg.cron)}</b> : 'Segment tĩnh'}</span><span>SKU <b>{scopeText(seg.skuScope)}</b></span><span>Cập nhật <b>{DATA_AS_OF}</b></span></>}
         actions={<>
           <Button icon={<EditOutlined />} onClick={() => setRename(seg.name)}>Đổi tên</Button>
           <Button icon={<CopyOutlined />} onClick={clone}>Nhân bản</Button>
-          {seg.lifecycle !== 'ngừng' && <Button danger icon={<StopOutlined />} onClick={stop}>Ngừng</Button>}
-          <Button icon={<ReloadOutlined />} loading={busy} disabled={busy} onClick={rerun}>{busy ? 'Đang chạy' : 'Chạy lại'}</Button>
-          {seg.status === 'wait' && <Button type="primary" icon={<CheckOutlined />} onClick={() => setRec(true)}>Đối soát</Button>}
+          <Button icon={<DownloadOutlined />} onClick={() => message.info('Tải tối đa 100.000 key ra Excel')}>Tải Excel</Button>
+          {seg.sched && <Button icon={<EditOutlined />} onClick={editCond}>Sửa điều kiện</Button>}
+          {seg.lifecycle !== 'Đã xóa' && <Button danger icon={<StopOutlined />} onClick={stop}>Xóa</Button>}
+          {seg.sched && <Button type="primary" icon={<ReloadOutlined />} loading={busy} disabled={busy} onClick={rerun}>{busy ? 'Đang chạy' : 'Chạy ngay'}</Button>}
         </>} />
       <Tabs items={[
         {
@@ -150,7 +150,7 @@ export default function SegmentDetail() {
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <Card title="Diễn giải"><Sentence groups={seg.groups} conns={seg.conns} /></Card>
-              <Card title="Chỉnh sửa" style={{ flex: 1 }}><p className="muted">Điều kiện của segment đã tạo không sửa được. Muốn đổi, nhân bản rồi chỉnh.</p><Button icon={<CopyOutlined />} onClick={clone}>Nhân bản</Button></Card>
+              <Card title="Chỉnh sửa" style={{ flex: 1 }}><p className="muted">{seg.sched ? 'Segment theo lịch sửa được điều kiện, áp dụng từ lần chạy tới.' : 'Segment tĩnh không sửa được điều kiện. Muốn đổi, nhân bản.'}</p><Flex gap={8}>{seg.sched && <Button icon={<EditOutlined />} onClick={editCond}>Sửa điều kiện</Button>}<Button icon={<CopyOutlined />} onClick={clone}>Nhân bản</Button></Flex></Card>
             </div>
           </div>,
         },
@@ -158,7 +158,7 @@ export default function SegmentDetail() {
           key: 'runs', label: `Lịch sử chạy (${seg.runs.length})`, children: <>
             <Card title="30 lần chạy gần nhất" style={{ marginBottom: 16 }}><RunTracker runs={seg.runs} size={30} /></Card>
             <Card title={<span>Lần chạy gần nhất <span className="faint small" style={{ fontWeight: 400 }}>· {last.kind} · {last.at}</span></span>} style={{ marginBottom: 16 }}>
-              <PipelineFlow states={states} errors={errors} outs={seg.outputs} keys={last.keys} approval={seg.approval} schedule={seg.sched ? seg.cron : undefined} />
+              <PipelineFlow states={states} errors={errors} outs={seg.outputs} keys={last.keys} schedule={seg.sched ? seg.cron : undefined} />
             </Card>
             <Table rowKey="at" dataSource={seg.runs} size="middle" pagination={{ pageSize: 8, hideOnSinglePage: true }}
               columns={[{ title: 'Loại', dataIndex: 'kind', width: 90 }, { title: 'Thời điểm', dataIndex: 'at', width: 150 },
@@ -197,7 +197,7 @@ export default function SegmentDetail() {
         {
           key: 'rel', label: 'Liên kết', children: <>
             <div className="eq c2">
-              <Card title="Thông tin"><Descriptions column={1} size="small" items={[{ label: 'Chủ sở hữu', children: seg.owner }, { label: 'Nhóm', children: seg.team }, { label: 'Vòng đời', children: <Status tone={seg.lifecycle === 'đang dùng' ? 'ok' : seg.lifecycle === 'thử nghiệm' ? 'wait' : 'off'}>{seg.lifecycle}</Status> }, { label: 'Thẻ', children: seg.tags.map((t) => <Tag key={t} variant="outlined">{t}</Tag>) }]} /></Card>
+              <Card title="Thông tin"><Descriptions column={1} size="small" items={[{ label: 'Chủ sở hữu', children: seg.owner }, { label: 'Trạng thái', children: <Status tone={seg.lifecycle === 'Hoạt động' ? 'ok' : seg.lifecycle === 'Lỗi' ? 'bad' : 'off'}>{seg.lifecycle}</Status> }]} /></Card>
               <Card title="Đưa vào PMC"><Flex vertical gap={8}><div>Mã để nhập vào PMC: <b className="mono">{seg.code}</b></div><div>SKU áp dụng: <b style={{ fontWeight: 500 }}>{scopeText(seg.skuScope)}</b></div>{seg.outputs.map((o) => <div key={o}>Gửi tới <b style={{ fontWeight: 500 }}>{o}</b></div>)}<div className="muted small">Gán segment vào CTKM làm trong PMC.</div></Flex></Card>
             </div>
             <Card title="Sơ đồ quan hệ"><MapFlow height={300}

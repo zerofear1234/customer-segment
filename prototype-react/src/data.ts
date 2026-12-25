@@ -4,13 +4,15 @@ export type Role = 'KEY' | 'DIMENSION' | 'MEASURE'
 export type FType = 'enum' | 'text' | 'codes' | 'num' | 'date' | 'month'
 export interface Field { n: string; l: string; role: Role; type: FType; section: string; vals?: string[]; unit?: string; pending?: 'DA' | 'PMC' }
 export interface Source { name: string; db: string; table: string; universe: number; fields: Field[] }
-export interface Cond { f: string; op: string; v?: string; v2?: string; vs?: string[]; not?: boolean; join?: 'AND' | 'OR' }
-/** mode 'out' = rule đầu của nhóm có NOT. join = quan hệ với nhóm trước trong cùng khối. logic = cách kết hợp tháng và mã (khối CTTB). */
-export interface Group { src: string; mode: 'in' | 'out'; conds: Cond[]; join?: 'AND' | 'OR'; logic?: 'AND' | 'OR' }
+export interface Cond { f: string; op: string; v?: string; v2?: string; vs?: string[]; not?: boolean; join?: 'AND' | 'OR'; agg?: 'SUM' | 'COUNT' | 'AVG' | 'MIN' | 'MAX' }
+/** Giống nền tảng: danh sách nhóm phẳng. join = 'OR' mở một khối OR mới, 'AND' (mặc định) nối vào khối trước. Mỗi nhóm là một nguồn dữ liệu, hoặc ref = dùng lại một segment tĩnh. */
+export interface SegRef { id: number; name: string; keys: number }
+export interface Group { src: string; mode: 'in' | 'out'; conds: Cond[]; join?: 'AND' | 'OR'; ref?: SegRef }
 export interface RunOut { n: string; s: 'ok' | 'bad'; m?: string }
 export interface Run { kind: 'Tạo' | 'Làm mới'; at: string; status: 'ok' | 'bad'; keys: number; added: number; removed: number; dur: number; outs: RunOut[] }
 export type SegStatus = 'ok' | 'wait' | 'off'
-export type Lifecycle = 'đang dùng' | 'thử nghiệm' | 'ngừng'
+/** Trạng thái như nền tảng: ACTIVE, FAILED, INACTIVE (xóa mềm). */
+export type Lifecycle = 'Hoạt động' | 'Lỗi' | 'Đã xóa'
 export interface Segment {
   id: number; code: string; name: string; page: string; sched: boolean; cron: string; status: SegStatus
   approval: boolean; groups: Group[]; conns: ('AND' | 'OR')[]; outputs: string[]; keyType: string; owner: string; runs: Run[]
@@ -61,64 +63,58 @@ export const SRC: Record<string, Source> = {
       { n: 'revenue', l: 'Tổng doanh số', role: 'MEASURE', type: 'num', section: 'Mức doanh số', unit: 'VND' },
     ],
   },
+  segment: { name: 'Segment đã có', db: '', table: '', universe: 1, fields: [] },
   display: {
     name: 'CTTB', db: 'dm_pa_tracking', table: 'dms__bc_cmkh_transformed', universe: 480_000,
     fields: [
       { n: 'customer_code', l: 'Mã KH (khóa)', role: 'KEY', type: 'codes', section: 'CTTB' },
       { n: 'cttb_month', l: 'Tháng CTTB', role: 'DIMENSION', type: 'month', section: 'CTTB' },
-      { n: 'cttb_in', l: 'Phải tham gia CTTB', role: 'DIMENSION', type: 'codes', section: 'CTTB' },
-      { n: 'cttb_out', l: 'Không được tham gia CTTB', role: 'DIMENSION', type: 'codes', section: 'CTTB' },
+      { n: 'cttb_code', l: 'Mã CTTB', role: 'DIMENSION', type: 'codes', section: 'CTTB' },
     ],
   },
 }
 /** Tháng nội bộ 2026-09 hiển thị là T9/2026. */
 export const monthLabel = (m?: string) => { const [y, mm] = (m ?? '').split('-'); return mm ? `T${Number(mm)}/${y}` : '?' }
 
-/** Ký hiệu như Streamlit, giữ tiếng Anh. */
+/** Toán tử đúng như nền tảng: = != > >= < <= in, not in, between. */
 export const OP_SYMBOL: Record<string, string> = {
-  eq: '==', neq: '!=', in: 'Any in', nin: 'Not in', null: 'Is null', nnull: 'Is not null',
-  lt: '<', gt: '>', lte: '<=', gte: '>=', between: 'between',
+  eq: '=', neq: '!=', in: 'in', nin: 'not in', lt: '<', gt: '>', lte: '<=', gte: '>=', between: 'between',
 }
-const SET_OPS = ['eq', 'neq', 'in', 'nin', 'null', 'nnull']
+const STR_OPS = ['eq', 'neq', 'in', 'nin']
 export const OPS_BY: Record<FType, string[]> = {
-  enum: SET_OPS, text: SET_OPS, codes: SET_OPS, date: SET_OPS, month: SET_OPS,
-  num: ['eq', 'lt', 'gt', 'gte', 'lte', 'between'],
+  enum: STR_OPS, text: STR_OPS, codes: STR_OPS,
+  date: ['eq', 'neq', 'in', 'nin', 'gt', 'gte', 'lt', 'lte', 'between'], month: ['eq', 'neq', 'in', 'nin', 'between'],
+  num: ['eq', 'neq', 'gt', 'gte', 'lt', 'lte', 'between'],
 }
 export const multi = (op: string) => op === 'in' || op === 'nin'
 export const fieldOf = (src: string, n: string) => SRC[src].fields.find((f) => f.n === n)!
-export const defCond = (_src: string, f: Field): Cond => ({ f: f.n, op: f.type === 'num' ? 'gte' : 'in', v: '', vs: [], join: 'AND' })
+export const defCond = (_src: string, f: Field): Cond => ({ f: f.n, op: f.type === 'num' ? 'gte' : 'in', v: '', vs: [], join: 'AND', agg: f.role === 'MEASURE' ? 'SUM' : undefined })
 /** Rule đã đủ giá trị chưa. Trả về thông báo lỗi tiếng Việt hoặc rỗng. */
 export function condError(c: Cond): string {
-  if (c.op === 'null' || c.op === 'nnull') return ''
   if (multi(c.op)) return c.vs && c.vs.length ? '' : 'chọn ít nhất một giá trị'
   if (c.op === 'between') return c.v && c.v2 ? (Number(c.v) > Number(c.v2) ? 'khoảng bị ngược' : '') : 'khoảng chưa đủ hai đầu'
   return c.v !== undefined && c.v !== '' ? '' : 'nhập giá trị'
 }
 export function groupsError(groups: Group[]): string {
-  if (!groups.some((g) => g.mode === 'in' && g.conds.length)) return 'Cần ít nhất một nhóm điều kiện không đặt NOT.'
+  if (!groups.some((g) => g.ref || g.conds.length)) return 'Thêm ít nhất một điều kiện.'
   const name = (g: Group) => SRC[g.src].name
   for (const g of groups) {
-    if (!g.conds.length) return `Khối ${name(g)} có nhóm chưa có điều kiện. Thêm điều kiện hoặc xóa nhóm.`
-    if (g.src === 'display') {
-      if (!g.conds.some((c) => c.f === 'cttb_month')) return 'CTTB: chọn tháng CTTB.'
-      if (!g.conds.some((c) => c.f !== 'cttb_month')) return 'CTTB: chọn ít nhất một mã phải tham gia hoặc không được tham gia.'
-    }
+    if (g.ref) continue
+    if (!g.conds.length) return `Nhóm ${name(g)} chưa có điều kiện. Thêm điều kiện hoặc xóa nhóm.`
     for (let j = 0; j < g.conds.length; j++) { const e = condError(g.conds[j]); if (e) return `${name(g)}, điều kiện ${j + 1} (${fieldOf(g.src, g.conds[j].f).l}): ${e}.` }
   }
   return ''
 }
-/** Quan hệ của nhóm i với nhóm 'in' liền trước. Khác khối thì luôn AND. */
+/** Quan hệ của nhóm i với nhóm liền trước: AND = cùng khối, OR = khối OR mới. */
 export function joinOf(groups: Group[], i: number): 'AND' | 'OR' {
-  for (let p = i - 1; p >= 0; p--) if (groups[p].mode === 'in') return groups[p].src === groups[i].src ? groups[i].join ?? 'AND' : 'AND'
-  return 'AND'
+  return i === 0 ? 'AND' : groups[i].join ?? 'AND'
 }
-
 const KDL = Array.from({ length: 12 }, (_, i) => `KDL-${String(i + 1).padStart(3, '0')}`)
 const KHL = Array.from({ length: 8 }, (_, i) => `KHL-${String(i + 1).padStart(3, '0')}`)
 export const SKU_SET_MEMBERS: Record<string, string[]> = { 'Bộ Delight 12 SKU': KDL, 'Bộ Kem hộp lớn': KHL }
 export const templateGroups = (): Group[] => [
   { src: 'outlet', mode: 'in', conds: [{ f: 'outlet_type', op: 'eq', v: 'Kem Shop' }, { f: 'region', op: 'eq', v: 'MY', join: 'AND' }] },
-  { src: 'sales', mode: 'out', conds: [{ f: 'sku_code', op: 'in', vs: KDL }, { f: 'period', op: 'in', vs: ['2026-09'], join: 'AND' }] },
+  { src: 'sales', mode: 'in', join: 'AND', conds: [{ f: 'sku_code', op: 'in', vs: KDL }, { f: 'period', op: 'in', vs: ['2026-09'], join: 'AND' }, { f: 'revenue', op: 'gte', v: '500000', agg: 'SUM', join: 'AND' }] },
 ]
 
 export const nf = (n: number) => Math.round(n).toLocaleString('vi-VN')
@@ -154,6 +150,7 @@ function fraction(g: Group, c: Cond): number {
   return neg ? 1 - r : r
 }
 export function groupCount(g: Group): number {
+  if (g.ref) return g.ref.keys
   if (!g.conds.length) return 0
   let cur = fraction(g, g.conds[0])
   for (let i = 1; i < g.conds.length; i++) { const x = fraction(g, g.conds[i]); cur = g.conds[i].join === 'OR' ? cur + x - cur * x : cur * x }
@@ -163,7 +160,7 @@ export function groupCount(g: Group): number {
 const short = (a: string[], n = 3) => (a.length <= n ? a.join(', ') : `${a.slice(0, n).join(', ')} +${a.length - n}`)
 const monthVi = (m?: string) => { const [y, mm] = (m ?? '').split('-'); return mm ? `tháng ${Number(mm)}/${y}` : '?' }
 const dateVi = (d?: string) => { const [y, m, dd] = (d ?? '').split('-'); return dd ? `${dd}/${m}/${y}` : '?' }
-/** Dòng rule dạng ký hiệu, giống Streamlit: tên field tiếng Việt, toán tử tiếng Anh. */
+/** Dòng rule dạng ký hiệu: tên field tiếng Việt, toán tử như nền tảng. */
 export function ruleText(g: Group, c: Cond): string {
   const f = fieldOf(g.src, c.f)
   const sym = OP_SYMBOL[c.op]
@@ -172,7 +169,8 @@ export function ruleText(g: Group, c: Cond): string {
   if (multi(c.op)) v = `[${(c.vs ?? []).length ? short(f.type === 'month' ? (c.vs ?? []).map(monthLabel) : f.type === 'date' ? (c.vs ?? []).map(dateVi) : c.vs ?? []) : '?'}]`
   else if (c.op === 'between') v = `${nv(c.v)} .. ${nv(c.v2)}`
   else if (c.op !== 'null' && c.op !== 'nnull') v = f.type === 'date' ? dateVi(c.v) : nv(c.v)
-  return `${f.l} ${sym}${v ? ' ' + v : ''}`.trim()
+  const label = c.agg && f.role === 'MEASURE' ? `${c.agg}(${f.l})` : f.l
+  return `${label} ${sym}${v ? ' ' + v : ''}`.trim()
 }
 
 /* ================= Diễn giải tiếng Việt cho người đọc ================= */
@@ -229,25 +227,20 @@ export function condPhrase(g: Group, c: Cond): string {
     case 'product_group': return `${isNeg ? 'ngoài ' : ''}nhóm ${c.op === 'eq' || c.op === 'neq' ? c.v || '?' : vals(c)}`
     case 'brand': return `${isNeg ? 'ngoài ' : ''}nhãn ${c.op === 'eq' || c.op === 'neq' ? c.v || '?' : vals(c)}`
     case 'sku_code': return `${isNeg ? 'ngoài ' : ''}${c.op === 'eq' || c.op === 'neq' ? `SKU ${c.v || '?'}` : skuVi(c.vs ?? [])}`
-    case 'revenue': return `tổng doanh số ${cmpVi(c, f, 'đ', (x) => nf(num(x)))}`
-    case 'cttb_in': return `tham gia CTTB ${shortVi(c.vs ?? [], 3)}`
-    case 'cttb_out': return `không tham gia CTTB ${shortVi(c.vs ?? [], 3)}`
+    case 'revenue': return `${({ SUM: 'tổng doanh số', COUNT: 'số dòng doanh số', AVG: 'doanh số trung bình', MIN: 'doanh số thấp nhất', MAX: 'doanh số cao nhất' } as Record<string, string>)[c.agg ?? 'SUM']} ${cmpVi(c, f, 'đ', (x) => nf(num(x)))}`
+    case 'cttb_code': return `${isNeg ? 'không ' : ''}tham gia CTTB ${c.op === 'eq' || c.op === 'neq' ? c.v || '?' : shortVi(c.vs ?? [], 3)}`
     default: return `${f.l} ${OP_SYMBOL[c.op]} ${c.vs?.length ? vals(c) : c.v ?? '?'}`
   }
 }
 const SALES_DIM = ['sku_code', 'brand', 'product_group', 'industry', 'period']
 /** Câu tiếng Việt cho cả một nhóm điều kiện (không có chủ ngữ). */
 export function groupPhrase(g: Group): string {
+  if (g.ref) return `đang thuộc segment “${g.ref.name}”`
   if (!g.conds.length) return '(chưa có điều kiện)'
   if (g.src === 'sales') {
     const dims = g.conds.filter((c) => SALES_DIM.includes(c.f)).sort((a, b) => SALES_DIM.indexOf(a.f) - SALES_DIM.indexOf(b.f)).map((c) => condPhrase(g, c))
     const ms = g.conds.filter((c) => !SALES_DIM.includes(c.f)).map((c) => condPhrase(g, c))
     return dims.length ? `đã mua ${dims.join(' ')}${ms.length ? `, ${ms.join(' và ')}` : ''}` : `có ${ms.join(' và ')}`
-  }
-  if (g.src === 'display') {
-    const m = g.conds.filter((c) => c.f === 'cttb_month').map((c) => condPhrase(g, c)); const r = g.conds.filter((c) => c.f !== 'cttb_month').map((c) => condPhrase(g, c))
-    const codes = r.join(' và ') || 'có CTTB'
-    return m.length ? (g.logic === 'OR' ? `${codes}, hoặc có CTTB ${m.join(' ')}` : `${codes} ${m.join(' ')}`) : codes
   }
   // Gộp các điều kiện OR liền nhau cùng một field (== hoặc Any in) thành một.
   const cs: Cond[] = []
@@ -265,23 +258,16 @@ export function groupPhrase(g: Group): string {
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 export const describeGroup = (g: Group) => groupPhrase(g)
 export function sentenceParts(groups: Group[], _conns?: ('AND' | 'OR')[]): Part[] {
-  groups = groups.map((g) => ({ ...g, conds: g.conds.filter((c) => !condError(c)) }))
-  const ins = groups.map((g, i) => ({ g, i })).filter((x) => x.g.mode === 'in' && x.g.conds.length)
-  const outs = groups.filter((g) => g.mode === 'out' && g.conds.length)
-  if (!ins.length) return [{ text: 'Chưa có điều kiện nào. Thêm một điều kiện để bắt đầu.' }]
+  const ok = groups.map((g) => ({ ...g, conds: g.conds.filter((c) => !condError(c)) })).filter((g) => g.ref || g.conds.length)
+  if (!ok.length) return [{ text: 'Chưa có điều kiện nào. Thêm một điều kiện để bắt đầu.' }]
   const p: Part[] = [{ text: 'Lấy khách hàng ' }]
-  ins.forEach((x, k) => {
-    if (k) p.push({ text: joinOf(groups, x.i) === 'OR' ? ', hoặc ' : ', đồng thời ' })
-    p.push({ text: groupPhrase(x.g), kind: 'em' })
+  ok.forEach((g, i) => {
+    if (i) p.push({ text: joinOf(ok, i) === 'OR' ? ', hoặc ' : ', đồng thời ' })
+    p.push({ text: groupPhrase(g), kind: 'em' })
   })
-  if (outs.length) {
-    p.push({ text: '. Bỏ những khách ' })
-    outs.forEach((g, k) => { if (k) p.push({ text: ', hoặc ' }); p.push({ text: groupPhrase(g), kind: 's' }) })
-  }
   p.push({ text: '.' })
   return p
 }
-
 export interface Step { l: string; n: number; g?: number; out?: boolean }
 export interface Estimate { steps: Step[]; final: number; verify: number; ok: number; groups: number[]; excluded: number; scope: number }
 export function estimate(groups: Group[], _conns?: ('AND' | 'OR')[]): Estimate {
@@ -289,17 +275,11 @@ export function estimate(groups: Group[], _conns?: ('AND' | 'OR')[]): Estimate {
   let cur: number | null = null
   const per: number[] = []
   groups.forEach((g, i) => {
-    if (!g.conds.length) { per.push(0); return }
-    let c = groupCount(g)
-    if (g.mode === 'out') c = Math.min(c, Math.round((cur === null ? UNIVERSE : cur) * 0.4))
+    if (!g.ref && !g.conds.length) { per.push(0); return }
+    const c = groupCount(g)
     per.push(c)
-    if (g.mode === 'in') {
-      cur = cur === null ? c : Math.round(joinOf(groups, i) === 'OR' ? cur + c * 0.2 : cur * 0.7)
-      steps.push({ l: i ? `${joinOf(groups, i) === 'OR' ? 'Hoặc' : 'Và'} nhóm ${i + 1}` : 'Khớp nhóm 1', n: cur, g: c })
-    } else {
-      cur = Math.max(0, (cur === null ? UNIVERSE : cur) - c)
-      steps.push({ l: `Bỏ nhóm ${i + 1} (NOT)`, n: cur, g: c, out: true })
-    }
+    cur = cur === null ? c : Math.round(joinOf(groups, i) === 'OR' ? cur + c * 0.2 : cur * 0.7)
+    steps.push({ l: i ? `${joinOf(groups, i) === 'OR' ? 'Hoặc' : 'Và'} nhóm ${i + 1}` : 'Nhóm 1', n: cur, g: c })
   })
   const final = cur ?? 0
   const verify = Math.round(final * 0.0523)
@@ -373,7 +353,7 @@ export function posOfCode(c: RowCtx, code: string): number {
 }
 
 /* ================= Template output và kích thước tin nhắn ================= */
-export const VARS = ['segment_code', 'segment_name', 'tenant_id', 'namespace', 'key_list', 'in_key_list', 'out_key_list', 'key_bitmap', 'in_key_bitmap', 'out_key_bitmap']
+export const VARS = ['segment_name', 'tenant_id', 'namespace', 'key_list', 'in_key_list', 'out_key_list', 'key_bitmap', 'in_key_bitmap', 'out_key_bitmap']
 export function validateTpl(t: string): string {
   const re = /\{\{([^}]*)\}\}/g
   let m: RegExpExecArray | null
@@ -392,7 +372,6 @@ export function validateTpl(t: string): string {
   return ''
 }
 const SAMPLE: Record<string, string> = {
-  segment_code: '"SEG-GT-000001"',
   segment_name: '"Chua_PSDS_Bo_Kem_Delight_T9"', tenant_id: '"vnm"', namespace: '"SFA_GT"',
   key_list: '["MY-0012001","MY-0034002","…"]', in_key_list: '["MY-0012001","MY-0034002","…"]', out_key_list: '[]',
   key_bitmap: '"OjAAAAEAAAAAAAEAEAAAAA…"', in_key_bitmap: '"OjAAAAEAAAAAAAEAEAAAAA…"', out_key_bitmap: '""',
@@ -418,24 +397,24 @@ const run = (o: Partial<Run> & Pick<Run, 'at' | 'keys' | 'added' | 'removed'>): 
 const TEAMS = ['Marketing GT', 'Trade Marketing', 'CRM', 'D2C', 'B2C', 'Loyalty']
 const TAGS = ['CTKM', 'Kem', 'Sữa tươi', 'Sữa chua', 'Điểm bán mới', 'Rủi ro rời bỏ', 'Tăng trưởng', 'Giá trị cao', 'Theo mùa']
 const PREFIX = ['Chua_PSDS', 'Mua_it', 'Moi_90_ngay', 'Giam_2_ky', 'Gia_tri_cao', 'Roi_bo', 'Tang_truong', 'Kem_hop_lon', 'Sua_chua_hu', 'Sua_tuoi_tiet_trung', 'Theo_mua', 'Doi_tac_vang']
-const OUT_NAMES = ['PMC · tệp khách hàng', 'Loyalty · nhóm khách hàng']
+const OUT_NAMES = ['PMC · tệp khách hàng', 'CRM · nhóm khách hàng']
 
 function ruleSet(k: number): { g: Group[]; c: ('AND' | 'OR')[] } {
   const types = ['Kem Shop', 'Tạp hóa', 'Siêu thị mini'], regs = ['MY', 'MB', 'MN', 'MT'], pers = ['2026-07', '2026-08', '2026-09', '2026-10']
   const t = types[k % 3], r = regs[k % 4], p = pers[k % 4]
   switch (k % 7) {
     case 0: return { g: [{ src: 'outlet', mode: 'in', conds: [{ f: 'outlet_type', op: 'eq', v: t }, { f: 'region', op: 'eq', v: r }] }], c: [] }
-    case 1: return { g: [{ src: 'sales', mode: 'in', conds: [{ f: 'revenue', op: 'lt', v: String(200000 + 50000 * (k % 8)) }] }], c: [] }
+    case 1: return { g: [{ src: 'sales', mode: 'in', conds: [{ f: 'revenue', op: 'lt', v: String(200000 + 50000 * (k % 8)), agg: 'SUM' }] }], c: [] }
     case 2: return { g: [{ src: 'sales', mode: 'in', conds: [{ f: 'industry', op: 'in', vs: [k % 2 ? 'Kem' : 'Sữa chua'] }, { f: 'period', op: 'in', vs: [p], join: 'AND' }] }], c: [] }
     case 3: return { g: [{ src: 'outlet', mode: 'in', conds: [{ f: 'customer_type', op: 'eq', v: ['Bán lẻ', 'Bán sỉ', 'Đại lý'][k % 3] }, { f: 'region', op: 'neq', v: r, join: 'AND' }] }], c: [] }
-    case 4: return { g: [{ src: 'outlet', mode: 'in', conds: [{ f: 'region', op: 'eq', v: r }] }, { src: 'sales', mode: 'out', conds: [{ f: 'sku_code', op: 'in', vs: k % 2 ? KHL : KDL }] }], c: [] }
-    case 5: return { g: [{ src: 'outlet', mode: 'in', conds: [{ f: 'outlet_type', op: 'eq', v: t }] }, { src: 'sales', mode: 'in', conds: [{ f: 'revenue', op: 'gt', v: String(500000 + 100000 * (k % 5)) }], join: 'OR' }], c: [] }
-    default: return { g: [{ src: 'outlet', mode: 'in', conds: [{ f: 'outlet_type', op: 'eq', v: t }] }, { src: 'sales', mode: 'out', conds: [{ f: 'period', op: 'in', vs: [p] }] }], c: [] }
+    case 4: return { g: [{ src: 'outlet', mode: 'in', conds: [{ f: 'region', op: 'eq', v: r }] }, { src: 'sales', mode: 'in', join: 'AND', conds: [{ f: 'sku_code', op: 'in', vs: k % 2 ? KHL : KDL }] }], c: [] }
+    case 5: return { g: [{ src: 'outlet', mode: 'in', conds: [{ f: 'outlet_type', op: 'eq', v: t }] }, { src: 'sales', mode: 'in', conds: [{ f: 'revenue', op: 'gt', v: String(500000 + 100000 * (k % 5)), agg: 'SUM' }], join: 'OR' }], c: [] }
+    default: return { g: [{ src: 'outlet', mode: 'in', conds: [{ f: 'outlet_type', op: 'eq', v: t }] }, { src: 'sales', mode: 'in', join: 'AND', conds: [{ f: 'period', op: 'in', vs: [p] }] }], c: [] }
   }
 }
 
 function genRuns(rand: () => number, keys: number, sched: boolean, outs: string[]): Run[] {
-  const n = 12 + Math.floor(rand() * 26)
+  const n = sched ? 12 + Math.floor(rand() * 26) : 1 // chỉ segment theo lịch mới có lần làm mới
   const runs: Run[] = []
   let cur = keys
   for (let i = 0; i < n; i++) {
@@ -445,7 +424,7 @@ function genRuns(rand: () => number, keys: number, sched: boolean, outs: string[
     const added = last ? cur : Math.max(0, delta > 0 ? delta + Math.round(cur * 0.005) : Math.round(cur * 0.004))
     const removed = last ? 0 : Math.max(0, added - delta)
     const bad = rand() < 0.03
-    const kind: Run['kind'] = last ? 'Tạo' : sched ? 'Làm mới' : 'Làm mới'
+    const kind: Run['kind'] = last ? 'Tạo' : 'Làm mới'
     runs.push({
       kind, at: fmtDate(d), status: bad ? 'bad' : 'ok', keys: cur, added, removed, dur: 20 + Math.floor(rand() * 90),
       outs: kind === 'Tạo' ? outs.map((o) => (rand() < 0.1 ? { n: o, s: 'bad' as const, m: 'Tin nhắn vượt giới hạn kích thước Kafka' } : { n: o, s: 'ok' as const })) : [],
@@ -464,11 +443,11 @@ function genSegments(count: number): Segment[] {
     const sched = rand() < 0.35
     const outputs = rand() < 0.5 ? [OUT_NAMES[0]] : [...OUT_NAMES]
     const team = TEAMS[Math.floor(rand() * TEAMS.length)]
-    const lifecycle: Lifecycle = rand() < 0.12 ? 'ngừng' : rand() < 0.2 ? 'thử nghiệm' : 'đang dùng'
+    const lifecycle: Lifecycle = rand() < 0.1 ? 'Đã xóa' : rand() < 0.1 ? 'Lỗi' : 'Hoạt động'
     const tags = [TAGS[Math.floor(rand() * TAGS.length)], TAGS[Math.floor(rand() * TAGS.length)]].filter((x, i, a) => a.indexOf(x) === i)
     out.push({
-      id: 100 + k, code: `SEG-GT-${String(4 + k).padStart(6, '0')}`, name: `${PREFIX[k % PREFIX.length]}_${String(k + 1).padStart(3, '0')}`, page: 'SFA_GT_Marketing', sched, cron: sched ? ['0 6 * * *', '0 6 * * 1', '0 6 1 * *'][k % 3] : '',
-      status: lifecycle === 'thử nghiệm' ? 'off' : 'ok', approval: false, groups: g, conns: c, outputs, keyType: 'customer_code',
+      id: 100 + k, code: String(100 + k), name: `${PREFIX[k % PREFIX.length]}_${String(k + 1).padStart(3, '0')}`, page: 'SFA_GT_Marketing', sched, cron: sched ? ['0 6 * * *', '0 6 * * 1', '0 6 1 * *'][k % 3] : '',
+      status: lifecycle === 'Lỗi' ? 'off' : 'ok', approval: false, groups: g, conns: c, outputs, keyType: 'customer_code',
       owner: ['Nguyễn An', 'Trần Bình', 'Lê Chi', 'Phạm Dũng'][k % 4], team, lifecycle, tags, keys,
       trend: Array.from({ length: 12 }, (_, i) => Math.round(keys * (0.82 + 0.18 * (i / 11) + (rand() - 0.5) * 0.03))),
       runs: genRuns(rand, keys, sched, outputs),
@@ -479,7 +458,7 @@ function genSegments(count: number): Segment[] {
 
 const t1 = templateGroups()
 const k1 = keysOf(t1)
-const g2: Group[] = [{ src: 'sales', mode: 'in', conds: [{ f: 'revenue', op: 'lt', v: '400000' }] }]
+const g2: Group[] = [{ src: 'sales', mode: 'in', conds: [{ f: 'revenue', op: 'lt', v: '400000', agg: 'SUM' }] }]
 const g3: Group[] = [{ src: 'outlet', mode: 'in', conds: [{ f: 'outlet_type', op: 'eq', v: 'Kem Shop' }, { f: 'region', op: 'eq', v: 'MN', join: 'AND' }] }]
 const k2 = keysOf(g2), k3 = keysOf(g3)
 const tr = (k: number) => [0.86, 0.89, 0.93, 0.96, 0.99, 1].map((x) => Math.round(k * x))
@@ -491,21 +470,21 @@ export const seed = {
     { name: 'kafka-pmc', type: 'KAFKA', host: 'kafka.data.vnm.internal:9092', info: 'Đã kiểm tra kết nối khi lưu' },
   ] as Conn[],
   outs: [
-    { name: 'PMC · tệp khách hàng', topic: 'PMC_UPSERT_SEGMENT_EVENT', mode: 'Not allow', batch: 5000, tpl: '{\n  "segmentCode": "{{ segment_code }}",\n  "tntInstId": "{{ tenant_id }}",\n  "createdBy": "segmentation",\n  "values": {{ in_key_list }},\n  "removalValues": {{ out_key_list }}\n}' },
-    { name: 'Loyalty · nhóm khách hàng', topic: 'loyalty.segment.keys', mode: 'Force', batch: 0, tpl: '{\n  "segment_name": "{{ segment_name }}",\n  "key_list": {{ key_list }}\n}' },
+    { name: 'PMC · tệp khách hàng', topic: 'PMC_UPSERT_SEGMENT_EVENT', mode: 'Not allow', batch: 5000, tpl: '{\n  "segmentName": "{{ segment_name }}",\n  "tntInstId": "{{ tenant_id }}",\n  "createdBy": "segmentation",\n  "values": {{ in_key_list }},\n  "removalValues": {{ out_key_list }}\n}' },
+    { name: 'CRM · nhóm khách hàng', topic: 'crm.segment.keys', mode: 'Force', batch: 0, tpl: '{\n  "segment_name": "{{ segment_name }}",\n  "key_list": {{ key_list }}\n}' },
   ] as Output[],
   pages: [
-    { name: 'SFA_GT_Marketing', ns: 'SFA_GT', conn: 'ch-gold', status: 'ACTIVE', sources: ['outlet', 'sales', 'display'], users: ['Nguyễn An', 'Trần Bình', 'Lê Chi', 'Phạm Dũng'], outputs: { 'PMC · tệp khách hàng': 'required', 'Loyalty · nhóm khách hàng': 'optional' } },
+    { name: 'SFA_GT_Marketing', ns: 'SFA_GT', conn: 'ch-gold', status: 'ACTIVE', sources: ['outlet', 'sales', 'display'], users: ['Nguyễn An', 'Trần Bình', 'Lê Chi', 'Phạm Dũng'], outputs: { 'PMC · tệp khách hàng': 'optional', 'CRM · nhóm khách hàng': 'optional' } },
     { name: 'SFA_GT_Trade', ns: 'SFA_GT', conn: 'ch-gold', status: 'DRAFT', sources: [], users: [], outputs: {} },
   ] as Page[],
   users: [{ n: 'Nguyễn An', admin: true }, { n: 'Trần Bình', admin: false }, { n: 'Lê Chi', admin: false }, { n: 'Phạm Dũng', admin: false }, { n: 'Hoàng Em', admin: false }] as User[],
   skus: [{ n: 'Bộ Delight 12 SKU', v: 'v2', codes: 12, members: KDL }, { n: 'Bộ Kem hộp lớn', v: 'v1', codes: 8, members: KHL }] as SkuSet[],
   segs: [
-    { id: 1, code: 'SEG-GT-000001', name: 'Chua_PSDS_Bo_Kem_Delight_T9', page: 'SFA_GT_Marketing', sched: false, cron: '', status: 'wait', approval: true, groups: t1, conns: [], outputs: ['PMC · tệp khách hàng'], keyType: 'customer_code', owner: 'Nguyễn An', team: 'Marketing GT', lifecycle: 'đang dùng', tags: ['CTKM', 'Kem'], keys: k1, skuScope: { mode: 'sets', sets: ['Bộ Delight 12 SKU'], codes: [] },
+    { id: 1, code: '1', name: 'Mua_bo_Kem_Delight_T9', page: 'SFA_GT_Marketing', sched: false, cron: '', status: 'ok', approval: false, groups: t1, conns: [], outputs: ['PMC · tệp khách hàng'], keyType: 'customer_code', owner: 'Nguyễn An', team: 'Marketing GT', lifecycle: 'Hoạt động', tags: ['CTKM', 'Kem'], keys: k1, skuScope: { mode: 'sets', sets: ['Bộ Delight 12 SKU'], codes: [] },
       trend: tr(k1), runs: [run({ at: '17/12/2026 06:12', keys: k1, added: k1, removed: 0, dur: 74 }), run({ kind: 'Làm mới', at: '10/12/2026 06:00', keys: Math.round(k1 * 0.96), added: 1840, removed: 960, dur: 69 })] },
-    { id: 2, code: 'SEG-GT-000002', name: 'Cua_hang_mua_it', page: 'SFA_GT_Marketing', sched: true, cron: '0 6 * * 1', status: 'ok', approval: false, groups: g2, conns: [], outputs: ['PMC · tệp khách hàng', 'Loyalty · nhóm khách hàng'], keyType: 'customer_code', owner: 'Trần Bình', team: 'Trade Marketing', lifecycle: 'đang dùng', tags: ['CTKM', 'Rủi ro rời bỏ'], keys: k2,
-      trend: tr(k2), runs: [run({ kind: 'Làm mới', at: '14/12/2026 06:00', keys: k2, added: 11240, removed: 8110, dur: 96 }), run({ kind: 'Làm mới', at: '07/12/2026 06:00', keys: Math.round(k2 * 0.985), added: 5120, removed: 9980, dur: 91 }), run({ at: '30/11/2026 10:05', keys: Math.round(k2 * 0.99), added: Math.round(k2 * 0.99), removed: 0, dur: 102, outs: [{ n: 'PMC · tệp khách hàng', s: 'ok' }, { n: 'Loyalty · nhóm khách hàng', s: 'bad', m: `Tin nhắn ${bytes(Math.round(k2 * 14))} vượt giới hạn Kafka 1 MB` }] })] },
-    { id: 3, code: 'SEG-GT-000003', name: 'Kem_Shop_mien_Nam', page: 'SFA_GT_Marketing', sched: false, cron: '', status: 'ok', approval: false, groups: g3, conns: [], outputs: ['PMC · tệp khách hàng'], keyType: 'customer_code', owner: 'Lê Chi', team: 'CRM', lifecycle: 'đang dùng', tags: ['Kem'], keys: k3,
+    { id: 2, code: '2', name: 'Cua_hang_mua_it', page: 'SFA_GT_Marketing', sched: true, cron: '0 6 * * 1', status: 'ok', approval: false, groups: g2, conns: [], outputs: ['PMC · tệp khách hàng', 'CRM · nhóm khách hàng'], keyType: 'customer_code', owner: 'Trần Bình', team: 'Trade Marketing', lifecycle: 'Hoạt động', tags: ['CTKM', 'Rủi ro rời bỏ'], keys: k2,
+      trend: tr(k2), runs: [run({ kind: 'Làm mới', at: '14/12/2026 06:00', keys: k2, added: 11240, removed: 8110, dur: 96 }), run({ kind: 'Làm mới', at: '07/12/2026 06:00', keys: Math.round(k2 * 0.985), added: 5120, removed: 9980, dur: 91 }), run({ at: '30/11/2026 10:05', keys: Math.round(k2 * 0.99), added: Math.round(k2 * 0.99), removed: 0, dur: 102, outs: [{ n: 'PMC · tệp khách hàng', s: 'ok' }, { n: 'CRM · nhóm khách hàng', s: 'bad', m: `Tin nhắn ${bytes(Math.round(k2 * 14))} vượt giới hạn Kafka 1 MB` }] })] },
+    { id: 3, code: '3', name: 'Kem_Shop_mien_Nam', page: 'SFA_GT_Marketing', sched: false, cron: '', status: 'ok', approval: false, groups: g3, conns: [], outputs: ['PMC · tệp khách hàng'], keyType: 'customer_code', owner: 'Lê Chi', team: 'CRM', lifecycle: 'Hoạt động', tags: ['Kem'], keys: k3,
       trend: tr(k3), runs: [run({ at: '12/12/2026 09:20', keys: k3, added: k3, removed: 0, dur: 51, outs: [{ n: 'PMC · tệp khách hàng', s: 'ok' }] })] },
     ...genSegments(237),
   ] as Segment[],
@@ -514,7 +493,7 @@ export const seed = {
 
 export const nsPrefix = (ns: string) => ns.replace(/^SFA_/, '')
 /** Mã tăng dần toàn hệ thống, tiền tố theo namespace. */
-export const nextCode = (segs: { code: string }[], ns = 'SFA_GT') => `SEG-${nsPrefix(ns)}-${String(Math.max(0, ...segs.map((x) => Number(x.code.slice(-6)) || 0)) + 1).padStart(6, '0')}`
+export const nextCode = (segs: { id: number }[], _ns = 'SFA_GT') => String(Math.max(0, ...segs.map((x) => x.id)) + 1)
 
 /* ================= Lịch chạy và tải hệ thống ================= */
 // Các hằng số dưới đây là giả định, cần xác nhận với team Data.
@@ -525,7 +504,7 @@ export const buildSeconds = (keys: number) => Math.round(30 + keys / 4000)
 export const buildMinutes = (keys: number) => Math.max(1, Math.ceil(buildSeconds(keys) / 60))
 export interface SchedItem { id: number; code: string; name: string; keys: number; cron: string; days: number[]; start: number; dur: number }
 export function schedItems(segs: Segment[], extra?: { cron: string; keys: number }): SchedItem[] {
-  const list = segs.filter((x) => x.sched && x.lifecycle !== 'ngừng').map((x) => ({ id: x.id, code: x.code, name: x.name, keys: x.keys, cron: x.cron }))
+  const list = segs.filter((x) => x.sched && x.lifecycle !== 'Đã xóa').map((x) => ({ id: x.id, code: x.code, name: x.name, keys: x.keys, cron: x.cron }))
   if (extra) list.push({ id: -1, code: 'mới', name: 'Segment đang tạo', keys: extra.keys, cron: extra.cron })
   const out: SchedItem[] = []
   for (const x of list) {

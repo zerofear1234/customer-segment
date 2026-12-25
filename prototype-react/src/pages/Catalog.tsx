@@ -11,7 +11,7 @@ import { Clip } from '../components/charts'
 import type { Tone } from '../components/ui'
 
 export const SEG_STATUS = { ok: ['ok', 'Đang hoạt động'], wait: ['wait', 'Chờ đối soát'], off: ['off', 'Nháp'] } as const
-const LIFE_TONE: Record<string, Tone> = { 'đang dùng': 'ok', 'thử nghiệm': 'wait', ngừng: 'off' }
+const LIFE_TONE: Record<string, Tone> = { 'Hoạt động': 'ok', 'Lỗi': 'bad', 'Đã xóa': 'off' }
 
 export const Spark = ({ data, color = '#0213B0' }: { data: number[]; color?: string }) => (
   <LineChart width={96} height={28} data={data.map((v, i) => ({ i, v }))} margin={{ top: 4, bottom: 4, left: 2, right: 2 }}>
@@ -37,36 +37,33 @@ export default function Catalog() {
         meta={<><span>Page <b>SFA_GT_Marketing</b></span><span>Phạm vi <b>Toàn quốc</b></span><span>Dữ liệu cập nhật <b>{DATA_AS_OF}</b></span></>}
         actions={<><Button icon={<QuestionCircleOutlined />} onClick={() => setTour(true)}>Hướng dẫn</Button><Button type="primary" id="tour-new" icon={<PlusOutlined />} onClick={() => nav('/new')}>Tạo segment</Button></>} />
       <Stats items={[
-        { label: 'Segment', value: segs.length, hint: `${segs.filter((s) => s.lifecycle === 'đang dùng').length} đang dùng` },
+        { label: 'Segment', value: segs.length, hint: `${segs.filter((s) => s.lifecycle === 'Hoạt động').length} hoạt động` },
         { label: 'Theo lịch', value: segs.filter((s) => s.sched).length, hint: 'Tự làm mới' },
-        { label: 'Chờ đối soát', value: segs.filter((s) => s.status === 'wait').length, hint: 'Tùy chọn, không chặn gửi' },
+        { label: 'Lỗi', value: segs.filter((s) => s.lifecycle === 'Lỗi').length, hint: 'Lần chạy gần nhất thất bại' },
         { label: 'Lần gửi output lỗi', value: failed, hint: 'Trong toàn bộ lịch sử' },
       ]} />
       <Flex gap={10} wrap align="center" style={{ marginBottom: 12 }}>
         <Input.Search id="tour-search" allowClear placeholder={`Tìm theo mã hoặc tên trong ${segs.length} segment`} style={{ width: 300 }} onChange={(e) => setQ(e.target.value)} />
         <div id="tour-facets" style={{ display: 'contents' }}>
-          <Select mode="multiple" allowClear maxTagCount={0} maxTagPlaceholder={(o) => `Vòng đời: ${o.length}`} placeholder="Vòng đời" style={{ width: 170 }} value={life} onChange={setLife} options={lifeOpts.map(([k, n]) => ({ value: k, label: `${k} (${n})` }))} />
+          <Select mode="multiple" allowClear maxTagCount={0} maxTagPlaceholder={(o) => `Trạng thái: ${o.length}`} placeholder="Trạng thái" style={{ width: 170 }} value={life} onChange={setLife} options={lifeOpts.map(([k, n]) => ({ value: k, label: `${k} (${n})` }))} />
           <Select mode="multiple" allowClear maxTagCount={0} maxTagPlaceholder={(o) => `Loại: ${o.length}`} placeholder="Loại" style={{ width: 140 }} value={kind} onChange={setKind} options={[{ value: 'Tĩnh', label: `Tĩnh (${segs.filter((s) => !s.sched).length})` }, { value: 'Theo lịch', label: `Theo lịch (${segs.filter((s) => s.sched).length})` }]} />
-          <Select mode="multiple" allowClear maxTagCount={0} maxTagPlaceholder={(o) => `Nhóm sở hữu: ${o.length}`} placeholder="Nhóm sở hữu" style={{ width: 190 }} value={team} onChange={setTeam} options={teamOpts.map(([k, n]) => ({ value: k, label: `${k} (${n})` }))} />
-          <Select mode="multiple" allowClear maxTagCount={0} maxTagPlaceholder={(o) => `Thẻ: ${o.length}`} placeholder="Thẻ" style={{ width: 170 }} value={tag} onChange={setTag} options={tagOpts.map(([k, n]) => ({ value: k, label: `${k} (${n})` }))} />
         </div>
         {(life.length + kind.length + team.length + tag.length > 0 || q) && <Button type="link" onClick={() => { setLife([]); setKind([]); setTeam([]); setTag([]) }}>Xóa bộ lọc</Button>}
       </Flex>
       <Table<Segment> rowKey="id" dataSource={data} size="middle" rowClassName="clickable nowrap" scroll={{ x: 1190 }} onRow={(r) => ({ onClick: () => nav(`/segment/${r.code}`) })}
         tableLayout="fixed" pagination={PAGER(15, [15, 30, 50, 100])}
         columns={[
-          { title: 'Mã', dataIndex: 'code', width: 130, sorter: (a, b) => a.code.localeCompare(b.code), render: (v) => <span className="mono">{v}</span> },
-          { title: 'Tên', dataIndex: 'name', width: 270, sorter: (a, b) => a.name.localeCompare(b.name), render: (v, r) => <div style={{ minWidth: 0 }}><Clip style={{ fontWeight: 500 }}>{v}</Clip><Clip className="faint small">{`${r.team} · ${r.owner}`}</Clip></div> },
-          { title: 'Vòng đời', width: 130, render: (_, r) => <Status tone={r.status === 'wait' ? 'wait' : LIFE_TONE[r.lifecycle]}>{r.status === 'wait' ? 'Chờ đối soát' : r.lifecycle}</Status> },
+          { title: 'ID', dataIndex: 'code', width: 90, sorter: (a, b) => a.id - b.id, render: (v) => <span className="mono">{v}</span> },
+          { title: 'Tên', dataIndex: 'name', width: 270, sorter: (a, b) => a.name.localeCompare(b.name), render: (v, r) => <div style={{ minWidth: 0 }}><Clip style={{ fontWeight: 500 }}>{v}</Clip><Clip className="faint small">{r.owner}</Clip></div> },
+          { title: 'Trạng thái', width: 130, render: (_, r) => <Status tone={LIFE_TONE[r.lifecycle]}>{r.lifecycle}</Status> },
           { title: 'Chạy', width: 180, render: (_, r) => (r.sched ? <>{cronText(r.cron)}</> : 'Tĩnh') },
-          { title: 'Thẻ', width: 200, render: (_, r) => r.tags.map((t) => <Tag key={t} variant="outlined" style={{ marginInlineEnd: 4 }}>{t}</Tag>) },
           { title: 'Số key', width: 120, align: 'right', sorter: (a, b) => a.keys - b.keys, render: (_, r) => <span className="num">{nf(r.keys)}</span> },
           { title: 'Xu hướng', width: 110, render: (_, r) => <Spark data={r.trend} /> },
           { title: 'Chạy cuối', width: 150, render: (_, r) => <span className="muted">{r.runs[0].at}</span> },
         ]} />
       <Tour open={tour} onClose={() => setTour(false)} steps={[
         { title: 'Tạo segment mới', description: 'Chọn page, dựng điều kiện, xem trước rồi tạo.', target: () => document.getElementById('tour-new')! },
-        { title: 'Lọc theo vòng đời, nhóm, thẻ', description: 'Danh sách có hàng trăm segment, dùng bộ lọc để thu hẹp.', target: () => document.getElementById('tour-facets')! },
+        { title: 'Lọc theo trạng thái', description: 'Danh sách có hàng trăm segment, dùng bộ lọc để thu hẹp.', target: () => document.getElementById('tour-facets')! },
         { title: 'Tìm theo tên', description: 'Gõ một phần tên segment.', target: () => document.getElementById('tour-search')! },
       ]} />
     </>
