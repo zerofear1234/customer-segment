@@ -3,12 +3,11 @@ import { useNavigate } from 'react-router-dom'
 import { Alert, App, Button, Card, Checkbox, Flex, Form, Input, InputNumber, Radio, Segmented, Select, Spin, Steps, Switch, Table } from 'antd'
 import { ReloadOutlined } from '@ant-design/icons'
 import { useApp } from '../store'
-import { DATA_AS_OF, OUTLET_LABEL, SKU_CATALOG, SRC, nf as nfx, buildSeconds, bytes, cronText, describeGroup, estimate, groupCount, groupsError, loadModel, msgSize, nextCode, nf, rowAt, rowCtx, schedItems, staggered } from '../data'
-import type { Estimate, Group, Segment, SkuScope } from '../data'
+import { DATA_AS_OF, OUTLET_LABEL, SRC, buildSeconds, bytes, cronText, describeGroup, estimate, groupCount, groupsError, loadModel, msgSize, nextCode, nf, rowAt, rowCtx, schedItems, staggered } from '../data'
+import type { Estimate, Group, Segment } from '../data'
 import { PageHead, Sentence, Stats, Status } from '../components/ui'
 import { ConditionFlow, PipelineFlow } from '../components/Flows'
 import { RuleBuilder } from '../components/RuleBuilder'
-import { PasteCodes } from '../components/PasteCodes'
 import type { NodeState } from '../components/Flows'
 import { VirtualRows } from '../components/VirtualRows'
 
@@ -31,7 +30,6 @@ export default function Wizard() {
   const [pv, setPv] = useState<{ e: Estimate; left: number } | null>(null)
   const [name, setName] = useState(''); const [err, setErr] = useState('')
   const [opts, setOpts] = useState<string[]>([]); const [sched, setSched] = useState(false); const [cron, setCron] = useState('0 6 * * *')
-  const [scope, setScope] = useState<SkuScope>({ mode: 'all', sets: [], codes: [] }); const [paste, setPaste] = useState(false)
   const [states, setStates] = useState<Record<string, NodeState>>({}); const [created, setCreated] = useState<Segment | null>(null)
   const cloned = clonedFrom
   useEffect(() => { if (draft) setDraft(null) }, [])  // eslint-disable-line
@@ -61,8 +59,6 @@ export default function Wizard() {
     if (step === 3) {
       if (!/^[A-Za-z0-9_-]{1,255}$/.test(name.trim())) return setErr('Tên chỉ gồm chữ, số, dấu gạch dưới và gạch ngang.')
       if (sched && !cron.trim()) return setErr('Segment theo lịch cần có cron.')
-      if (scope.mode === 'sets' && !scope.sets.length) return setErr('Chọn ít nhất một bộ SKU, hoặc chọn "Tất cả SKU".')
-      if (scope.mode === 'list' && !scope.codes.length) return setErr('Dán ít nhất một mã SKU, hoặc chọn "Tất cả SKU".')
     }
     setErr(''); setStep(step + 1)
     if (step === 3) create()
@@ -76,7 +72,7 @@ export default function Wizard() {
     setStates({}); setCreated(null)
     set({ create: 'run' }); await wait(700); set({ create: 'ok', preview: 'run' }); await wait(800)
     set({ preview: 'ok', build: 'run' }); await wait(1000); set({ build: 'ok' })
-    const seg: Segment = { id: Number(newCode), code: newCode, name: name.trim(), page, sched, cron: sched ? cron : '', status: 'ok', approval: false, groups: JSON.parse(JSON.stringify(groups)), conns: [...conns], outputs: allOuts, keyType, owner: 'Nguyễn An', team: 'Marketing GT', lifecycle: 'Hoạt động', tags: [], keys: e.final, skuScope: scope, trend: Array(6).fill(e.final), runs: [{ kind: 'Tạo', at: '18/12/2026 09:41', status: 'ok', keys: e.final, added: e.final, removed: 0, dur: 64, outs: [] }] }
+    const seg: Segment = { id: Number(newCode), code: newCode, name: name.trim(), page, sched, cron: sched ? cron : '', status: 'ok', approval: false, groups: JSON.parse(JSON.stringify(groups)), conns: [...conns], outputs: allOuts, keyType, owner: 'Nguyễn An', team: 'Marketing GT', lifecycle: 'Hoạt động', tags: [], keys: e.final, trend: Array(6).fill(e.final), runs: [{ kind: 'Tạo', at: '18/12/2026 09:41', status: 'ok', keys: e.final, added: e.final, removed: 0, dur: 64, outs: [] }] }
     for (let i = 0; i < allOuts.length; i++) {
       const o = outs.find((x) => x.name === allOuts[i]); const sz = msgSize(o?.tpl ?? '', e.final, o?.batch ?? 0)
       set({ [`o${i}`]: 'run' }); await wait(700)
@@ -160,20 +156,6 @@ export default function Wizard() {
             </Flex>
           </Card>
         </div>
-        <Card title={<span>Áp dụng cho SKU<span className="prop">Đề xuất</span></span>} style={{ marginBottom: 16 }}>
-          <Segmented value={scope.mode} onChange={(v) => setScope({ ...scope, mode: v as SkuScope['mode'] })} options={[{ value: 'all', label: 'Tất cả SKU' }, { value: 'sets', label: 'Theo bộ SKU' }, { value: 'list', label: 'Dán danh sách SKU' }]} />
-          <div style={{ marginTop: 14 }}>
-            {scope.mode === 'all' && <p className="muted" style={{ margin: 0 }}>Segment dùng được cho mọi SKU khi làm CTKM.</p>}
-            {scope.mode === 'sets' && <Select mode="multiple" style={{ width: '100%', maxWidth: 560 }} placeholder="Chọn bộ SKU" value={scope.sets} onChange={(sets) => setScope({ ...scope, sets })} options={skus.map((x) => ({ value: x.n, label: `${x.n} · ${x.v} · ${x.codes} mã` }))} />}
-            {scope.mode === 'list' && <Flex gap={12} align="center" wrap>
-              <Button onClick={() => setPaste(true)}>Dán SKU từ Excel</Button>
-              <span className="muted">{scope.codes.length ? `${nfx(scope.codes.length)} SKU: ${scope.codes.slice(0, 5).join(', ')}${scope.codes.length > 5 ? '…' : ''}` : 'Chưa có SKU nào'}</span>
-              {scope.codes.length > 0 && <Button type="link" onClick={() => setScope({ ...scope, codes: [] })}>Xóa hết</Button>}
-            </Flex>}
-          </div>
-          <p className="faint small" style={{ margin: '12px 0 0' }}>Cho biết segment này dùng cho SKU nào khi gán vào CTKM trong PMC. PMC có loại segment sản phẩm lưu danh sách SKU.</p>
-          <PasteCodes lang="vi" open={paste} title="Dán danh sách SKU" catalog={SKU_CATALOG} existing={scope.codes} onCancel={() => setPaste(false)} onOk={(codes) => { setScope({ ...scope, codes }); setPaste(false) }} />
-        </Card>
         {allOuts.length > 0 && <Card title={`Kích thước tin nhắn Kafka với ${nf(est.final)} key`}>
           <Table size="small" rowKey="n" pagination={false} dataSource={sizeRows} columns={[{ title: 'Output', dataIndex: 'n' }, { title: 'Dùng', render: (_, r) => (r.uses === 'list' ? 'Danh sách key' : r.uses === 'bitmap' ? 'Bitmap' : '-') },
             { title: 'Số tin', align: 'right', render: (_, r) => <span className="num">{nf(r.messages)}</span> }, { title: 'Kích thước mỗi tin', align: 'right', render: (_, r) => <span className="num">{bytes(r.bytes)}</span> }, { title: 'Giới hạn 1 MB', render: (_, r) => (r.over ? <Status tone="bad">Vượt giới hạn, sẽ lỗi</Status> : <Status tone="ok">Trong giới hạn</Status>) }]} />

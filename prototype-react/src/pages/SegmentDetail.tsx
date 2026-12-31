@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { Alert, App, Button, Card, Checkbox, Descriptions, Drawer, Flex, Input, InputNumber, Modal, Segmented, Select, Table, Tabs, Tag } from 'antd'
 import { CheckOutlined, CopyOutlined, DownloadOutlined, EditOutlined, ReloadOutlined, RedoOutlined, StopOutlined } from '@ant-design/icons'
 import { useApp } from '../store'
-import { DATA_AS_OF, SRC, ruleText, scopeText, OUTLET_LABEL, bytes, cronText, describeGroup, estimate, groupCount, joinOf, msgSize, nf, nfc, positionsOf, posOfCode, rowAt, rowCtx } from '../data'
+import { DATA_AS_OF, SRC, ruleText, OUTLET_LABEL, bytes, cronText, describeGroup, estimate, groupCount, joinOf, msgSize, nf, nfc, positionsOf, posOfCode, rowAt, rowCtx } from '../data'
 import type { Row, Run, Segment } from '../data'
 import { BarList, CompositionBar, PageHead, RunTracker, Sentence, Stats, Status } from '../components/ui'
 import { ConditionFlow, MapFlow, PipelineFlow } from '../components/Flows'
@@ -94,7 +94,7 @@ export default function SegmentDetail() {
   return (
     <>
       <PageHead crumbs={[{ title: 'Danh sách segment', onClick: () => nav('/') }, { title: seg.name }]} title={seg.name}
-        meta={<><span>ID <b className="mono" style={{ cursor: 'pointer' }} title="Bấm để sao chép" onClick={() => { navigator.clipboard?.writeText(seg.code); message.success('Đã sao chép mã') }}>{seg.code}</b></span><span><Status tone={seg.lifecycle === 'Hoạt động' ? 'ok' : seg.lifecycle === 'Lỗi' ? 'bad' : 'off'}>{seg.lifecycle}</Status></span><span>Page <b>{seg.page}</b></span><span>{seg.sched ? <b>{cronText(seg.cron)}</b> : 'Segment tĩnh'}</span><span>SKU <b>{scopeText(seg.skuScope)}</b></span><span>Cập nhật <b>{DATA_AS_OF}</b></span></>}
+        meta={<><span>ID <b className="mono" style={{ cursor: 'pointer' }} title="Bấm để sao chép" onClick={() => { navigator.clipboard?.writeText(seg.code); message.success('Đã sao chép mã') }}>{seg.code}</b></span><span><Status tone={seg.lifecycle === 'Hoạt động' ? 'ok' : seg.lifecycle === 'Lỗi' ? 'bad' : 'off'}>{seg.lifecycle}</Status></span><span>Page <b>{seg.page}</b></span><span>{seg.sched ? <b>{cronText(seg.cron)}</b> : 'Segment tĩnh'}</span><span>Cập nhật <b>{DATA_AS_OF}</b></span></>}
         actions={<>
           <Button icon={<EditOutlined />} onClick={() => setRename(seg.name)}>Đổi tên</Button>
           <Button icon={<CopyOutlined />} onClick={clone}>Nhân bản</Button>
@@ -198,7 +198,7 @@ export default function SegmentDetail() {
           key: 'rel', label: 'Liên kết', children: <>
             <div className="eq c2">
               <Card title="Thông tin"><Descriptions column={1} size="small" items={[{ label: 'Chủ sở hữu', children: seg.owner }, { label: 'Trạng thái', children: <Status tone={seg.lifecycle === 'Hoạt động' ? 'ok' : seg.lifecycle === 'Lỗi' ? 'bad' : 'off'}>{seg.lifecycle}</Status> }]} /></Card>
-              <Card title="Đưa vào PMC"><Flex vertical gap={8}><div>Mã để nhập vào PMC: <b className="mono">{seg.code}</b></div><div>SKU áp dụng: <b style={{ fontWeight: 500 }}>{scopeText(seg.skuScope)}</b></div>{seg.outputs.map((o) => <div key={o}>Gửi tới <b style={{ fontWeight: 500 }}>{o}</b></div>)}<div className="muted small">Gán segment vào CTKM làm trong PMC.</div></Flex></Card>
+              <Card title="Đưa vào PMC"><Flex vertical gap={8}><div>Mã để nhập vào PMC: <b className="mono">{seg.code}</b></div>{seg.outputs.map((o) => <div key={o}>Gửi tới <b style={{ fontWeight: 500 }}>{o}</b></div>)}<div className="muted small">Gán segment vào CTKM làm trong PMC.</div></Flex></Card>
             </div>
             <Card title="Sơ đồ quan hệ"><MapFlow height={300}
               nodes={[{ id: 's', x: 260, y: 90, data: { title: seg.name, sub: `${nfc(seg.keys)} key`, tone: 'ok' } },
