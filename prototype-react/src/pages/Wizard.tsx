@@ -26,6 +26,7 @@ export default function Wizard() {
   const [keyType, setKeyType] = useState(draft?.keyType ?? 'customer_code')
   const [groups, setGroups] = useState<Group[]>(draft?.groups ?? [])
   const [conns, setConns] = useState<('AND' | 'OR')[]>(draft?.conns ?? [])
+  const [from, setFrom] = useState<{ id: number; name: string } | null>(null)
   const [view, setView] = useState<'list' | 'flow'>('list')
   const [pv, setPv] = useState<{ e: Estimate; left: number } | null>(null)
   const [name, setName] = useState(''); const [err, setErr] = useState('')
@@ -108,7 +109,7 @@ export default function Wizard() {
       {step === 1 && <div className="eq c-side">
         <div>
           <Segmented style={{ marginBottom: 12 }} value={view} onChange={(v) => setView(v as any)} options={[{ value: 'list', label: 'Danh sách' }, { value: 'flow', label: 'Sơ đồ' }]} />
-          {view === 'list' ? <RuleBuilder groups={groups} setGroups={setGroups} sources={pg.sources} skus={skus} reusable={segs.filter((x) => !x.sched && x.lifecycle === 'Hoạt động' && x.page === page).slice(0, 50).map((x) => ({ id: x.id, name: x.name, keys: x.keys }))} /> : <><ConditionFlow groups={groups} conns={conns} /><p className="faint small" style={{ marginTop: 8 }}>Sơ đồ chỉ để xem cấu trúc. Chỉnh điều kiện ở chế độ Danh sách.</p></>}
+          {view === 'list' ? <RuleBuilder groups={groups} setGroups={setGroups} sources={pg.sources} skus={skus} templates={segs.filter((x) => x.page === page && x.lifecycle !== 'Đã xóa').map((x) => ({ id: x.id, name: x.name, keys: x.keys, groups: x.groups, sched: x.sched }))} from={from} setFrom={setFrom} /> : <><ConditionFlow groups={groups} conns={conns} /><p className="faint small" style={{ marginTop: 8 }}>Sơ đồ chỉ để xem cấu trúc. Chỉnh điều kiện ở chế độ Danh sách.</p></>}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
           <Card title="Diễn giải"><Sentence groups={groups} conns={conns} /></Card>

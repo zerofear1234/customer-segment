@@ -1,11 +1,11 @@
 import { useState } from 'react'
-import { Button, Card, DatePicker, Dropdown, Flex, Input, InputNumber, Segmented, Select } from 'antd'
+import { Alert, Button, Card, DatePicker, Dropdown, Flex, Input, InputNumber, Segmented, Select } from 'antd'
 import { CloseOutlined, PlusOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import type { Dayjs } from 'dayjs'
 import { MONTHS, OPS_BY, OP_SYMBOL, SKU_CATALOG, SKU_SET_MEMBERS, SRC, defCond, fieldOf, groupCount, monthLabel, multi, nf } from '../data'
 import { PasteCodes } from './PasteCodes'
-import type { Cond, Field, Group, SegRef, SkuSet } from '../data'
+import type { Cond, Field, Group, SkuSet } from '../data'
 
 const SEP = [',', ';', ' ', '\n', '\t']
 const JOIN = [{ value: 'AND', label: 'AND' }, { value: 'OR', label: 'OR' }]
@@ -93,23 +93,34 @@ function Rule({ g, c, i, set, del, skus }: RuleProps) {
   )
 }
 
-interface Props { groups: Group[]; setGroups: (g: Group[]) => void; sources: string[]; skus: SkuSet[]; reusable: SegRef[] }
+export interface Template { id: number; name: string; keys: number; groups: Group[]; sched: boolean }
+interface Props { groups: Group[]; setGroups: (g: Group[]) => void; sources: string[]; skus: SkuSet[]; templates: Template[]; from: { id: number; name: string } | null; setFrom: (f: { id: number; name: string } | null) => void }
+const shiftMonth = (m: string, d: number) => { const [y, mm] = m.split('-').map(Number); const t = y * 12 + (mm - 1) + d; return `${Math.floor(t / 12)}-${String((t % 12) + 1).padStart(2, '0')}` }
+/** Dời mọi giá trị tháng trong các điều kiện. Tháng ra ngoài danh sách thì bỏ. */
+function shiftMonths(groups: Group[], d: number): Group[] {
+  return groups.map((g) => ({ ...g, conds: g.conds.map((c) => {
+    if (fieldOf(g.src, c.f).type !== 'month') return c
+    const sh = (m?: string) => (m ? shiftMonth(m, d) : m)
+    return { ...c, v: sh(c.v), v2: sh(c.v2), vs: (c.vs ?? []).map((m) => shiftMonth(m, d)).filter((m) => MONTHS.includes(m)) }
+  }) }))
+}
 /** Giống nền tảng: khối OR gồm nhiều nhóm AND. Mỗi nhóm là một nguồn dữ liệu hoặc một segment tĩnh đã có. */
-export function RuleBuilder({ groups, setGroups, sources, skus, reusable }: Props) {
+export function RuleBuilder({ groups, setGroups, sources, skus, templates, from, setFrom }: Props) {
   const upd = (i: number, p: Partial<Group>) => setGroups(groups.map((g, j) => (j === i ? { ...g, ...p } : g)))
   const del = (gi: number) => { const n = groups.filter((_, j) => j !== gi); if (n[0]) n[0] = { ...n[0], join: undefined }; setGroups(n) }
   const blocks: number[][] = []
   groups.forEach((g, i) => { if (i === 0 || g.join === 'OR') blocks.push([i]); else blocks[blocks.length - 1].push(i) })
   const firstRule = (src: string, section?: string) => defCond(src, SRC[src].fields.find((x) => x.role !== 'KEY' && (!section || x.section === section))!)
-  const mk = (key: string, join: 'AND' | 'OR'): Group => key.startsWith('seg:')
-    ? { src: 'segment', mode: 'in', join, conds: [], ref: reusable.find((r) => String(r.id) === key.slice(4))! }
-    : { src: key, mode: 'in', join, conds: [firstRule(key, key === 'sales' ? 'Danh mục sản phẩm' : undefined)] }
+  const mk = (key: string, join: 'AND' | 'OR'): Group => ({ src: key, mode: 'in', join, conds: [firstRule(key, key === 'sales' ? 'Danh mục sản phẩm' : undefined)] })
+  const copyFrom = (id: number) => {
+    const t = templates.find((x) => x.id === id); if (!t) return
+    setGroups(JSON.parse(JSON.stringify(t.groups))); setFrom({ id: t.id, name: t.name })
+  }
   const addAnd = (b: number, key: string) => { const at = blocks[b][blocks[b].length - 1] + 1; setGroups([...groups.slice(0, at), mk(key, 'AND'), ...groups.slice(at)]) }
   const addOr = (key: string) => setGroups([...groups, mk(key, groups.length ? 'OR' : 'AND')])
   const menu = (onPick: (k: string) => void) => ({
     items: [
       { type: 'group' as const, label: 'Nguồn dữ liệu', children: sources.map((k) => ({ key: k, label: SRC[k].name })) },
-      ...(reusable.length ? [{ type: 'group' as const, label: 'Dùng lại segment đã có', children: reusable.map((r) => ({ key: `seg:${r.id}`, label: `#${r.id} ${r.name}` })) }] : []),
     ],
     onClick: (e: { key: string }) => onPick(e.key),
     style: { maxHeight: 320, overflowY: 'auto' as const },
@@ -117,10 +128,18 @@ export function RuleBuilder({ groups, setGroups, sources, skus, reusable }: Prop
 
   if (!groups.length) return (
     <Card size="small" className="rb-block"><Flex align="center" justify="space-between" gap={12} wrap="wrap"><span className="faint">Chưa có điều kiện.</span>
-      <Dropdown trigger={['click']} menu={menu((k) => addOr(k))}><Button type="primary" icon={<PlusOutlined />}>Thêm nhóm</Button></Dropdown></Flex></Card>
+      <Flex gap={8} wrap="wrap">
+        <Select showSearch style={{ width: 300 }} placeholder="Bắt đầu từ segment có sẵn" value={undefined} onChange={copyFrom} optionFilterProp="label" popupMatchSelectWidth={false}
+          options={templates.map((t) => ({ value: t.id, label: `#${t.id} ${t.name}`, search: `${t.id} ${t.name}` }))} filterOption={(i, o) => String((o as { search?: string })?.search ?? '').toLowerCase().includes(i.toLowerCase())} />
+        <Dropdown trigger={['click']} menu={menu((k) => addOr(k))}><Button type="primary" icon={<PlusOutlined />}>Thêm nhóm mới</Button></Dropdown>
+      </Flex></Flex></Card>
   )
   return (
     <Flex vertical gap={12}>
+      {from && (
+        <Alert type="info" showIcon style={{ alignItems: 'center' }} title={`Chép điều kiện từ #${from.id} ${from.name}. Sửa tự do, segment gốc không đổi.`}
+          action={<Flex gap={6} wrap="wrap"><span className="small muted" style={{ alignSelf: 'center' }}>Dời tháng:</span><Button size="small" onClick={() => setGroups(shiftMonths(groups, -1))}>−1</Button><Button size="small" onClick={() => setGroups(shiftMonths(groups, 1))}>+1</Button><Button size="small" type="text" onClick={() => setFrom(null)}>Ẩn</Button></Flex>} />
+      )}
       {blocks.map((ids, b) => (
         <div key={ids[0]}>
           {b > 0 && <Flex align="center" gap={10} style={{ margin: '0 0 12px' }}><div className="rb-line" /><span className="small mono" style={{ color: 'var(--blue)', fontWeight: 600 }}>OR</span><div className="rb-line" /></Flex>}
