@@ -79,7 +79,7 @@ export default function SegmentDetail() {
   const doRename = () => { const v = (rename ?? '').trim(); if (!/^[A-Za-z0-9_-]{1,255}$/.test(v)) return message.warning('Tên chỉ gồm chữ, số, _ và -.'); patch(seg.id, { name: v }); setRename(null); message.success('Đã đổi tên. ID không đổi.') }
   const retry = (n: string) => { patch(seg.id, { runs: seg.runs.map((r, i) => (i === 0 ? { ...r, outs: r.outs.map((o) => (o.n === n ? { n, s: 'ok' as const } : o)) } : r)) }); message.success(`Đã gửi lại ${n}`) }
   const jump = () => {
-    const p = posOfCode(ctx, goto); if (p < 0) return message.warning('Không tìm thấy mã này trong segment.')
+    const p = posOfCode(ctx, goto); if (p < 0 || p >= seg.keys) return message.warning('Không tìm thấy mã này trong segment.')
     let idx = p
     if (pos) { let lo = 0, hi = pos.length - 1; idx = -1; while (lo <= hi) { const m = (lo + hi) >> 1; if (pos[m] === p) { idx = m; break } if (pos[m] < p) lo = m + 1; else hi = m - 1 }; if (idx < 0) return message.info('Mã này có trong segment nhưng không thuộc trạng thái đang lọc.') }
     setActive(idx); vref.current?.scrollToIndex(idx)
@@ -106,40 +106,27 @@ export default function SegmentDetail() {
       <Tabs items={[
         {
           key: 'results', label: 'Kết quả', children: <>
-            <Stats items={[
-              { label: <Status tone="ok">Đủ điều kiện</Status>, value: e.ok, hint: `${((e.ok / ctx.N) * 100).toFixed(1).replace('.', ',')}% phạm vi` },
-              { label: <Status tone="warn">Cần xác minh</Status>, value: e.verify, hint: 'Thiếu hoặc mâu thuẫn dữ liệu' },
-              { label: <Status tone="bad">Loại</Status>, value: e.excluded, hint: 'Không đạt điều kiện' },
-              { label: 'Phạm vi điều kiện', value: ctx.N, hint: `Trên ${nfc(maxN)} điểm bán toàn quốc` },
-            ]} />
-            <div className="eq c2">
-              <Card title="Cơ cấu và lý do cần xác minh">
-                <CompositionBar parts={[{ label: 'Đủ điều kiện', value: e.ok, color: '#458C4A' }, { label: 'Cần xác minh', value: e.verify, color: '#F17641' }, { label: 'Loại', value: e.excluded, color: '#B73B1D' }]} />
-                <div className="muted small" style={{ margin: '16px 0 8px' }}>Lý do cần xác minh</div>
-                <BarList color="#F17641" items={[{ name: 'Có 2 mã gốc', value: Math.ceil(e.verify / 3) }, { name: 'Chưa có dữ liệu kỳ gần nhất', value: Math.round(e.verify / 3) }, { name: 'Mã mới, chưa đủ lịch sử', value: e.verify - Math.ceil(e.verify / 3) - Math.round(e.verify / 3) }]} />
-              </Card>
-              <Card title="Số điểm bán sau từng bước">
-                <Flex vertical gap={10}>
-                  {[...e.steps, { l: 'Đủ điều kiện, dữ liệu rõ', n: e.ok, last: true } as any].map((x, i, a) => (
-                    <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.3fr) minmax(0,1fr) 92px', gap: 12, alignItems: 'center' }}>
-                      <span className="small" style={{ lineHeight: 1.35 }}>{x.l}</span>
-                      <div style={{ height: 12, borderRadius: 3, background: x.last ? '#458C4A' : '#0213B0', width: `${Math.max(1, (x.n / maxN) * 100)}%` }} />
-                      <div className="num" style={{ textAlign: 'right', fontWeight: 700 }}>{nfc(x.n)}{i > 0 && !x.last && a[i - 1].n > x.n && <div className="small" style={{ fontWeight: 400, color: 'var(--bad)' }}>-{nfc(a[i - 1].n - x.n)}</div>}</div>
-                    </div>
-                  ))}
+            <Card style={{ marginBottom: 16 }}>
+              <Flex justify="space-between" align="center" gap={24} wrap>
+                <div>
+                  <div className="muted small">Số khách hàng</div>
+                  <div className="num" style={{ fontSize: 40, fontWeight: 700, lineHeight: 1.15 }}>{nf(seg.keys)}</div>
+                  <div className="faint small">Cập nhật {last.at}</div>
+                </div>
+                <Flex gap={32} wrap>
+                  <div><div className="muted small">Thêm so với lần trước</div><div className="num" style={{ fontSize: 22, fontWeight: 600, color: 'var(--ok)' }}>+{nf(last.added)}</div></div>
+                  <div><div className="muted small">Bớt so với lần trước</div><div className="num" style={{ fontSize: 22, fontWeight: 600, color: 'var(--bad)' }}>−{nf(last.removed)}</div></div>
                 </Flex>
-              </Card>
-            </div>
+                <Button icon={<DownloadOutlined />} onClick={() => message.info('Tải tối đa 100.000 khách ra Excel')}>Tải Excel</Button>
+              </Flex>
+            </Card>
             <Flex gap={10} align="center" style={{ marginBottom: 12 }} wrap>
-              <h2 style={{ margin: 0, fontSize: 16 }}>Danh sách điểm bán</h2><span style={{ flex: 1 }} />
-              <Input.Search placeholder="Đi tới mã, ví dụ MY-0123456" allowClear style={{ width: 280 }} value={goto} onChange={(ev) => setGoto(ev.target.value)} onSearch={jump} enterButton="Đi tới" />
-              <Select value={flt} onChange={(v) => { setFlt(v); setActive(undefined) }} style={{ width: 230 }}
-                options={[{ value: '', label: `Mọi trạng thái (${nf(ctx.N)})` }, { value: 'ok', label: `Đủ điều kiện (${nf(e.ok)})` }, { value: 'warn', label: `Cần xác minh (${nf(e.verify)})` }, { value: 'bad', label: `Loại (${nf(e.excluded)})` }]} />
+              <h2 style={{ margin: 0, fontSize: 16 }}>Danh sách khách hàng</h2><span style={{ flex: 1 }} />
+              <Input.Search placeholder="Tìm mã, ví dụ MY-0123456" allowClear style={{ width: 280 }} value={goto} onChange={(ev) => setGoto(ev.target.value)} onSearch={jump} enterButton="Tìm" />
             </Flex>
-            <VirtualRows ref={vref} total={total} active={active} height={520} onRowClick={(i) => { setActive(i); setOpen(rowOf(i)) }}
-              columns={[{ title: 'Mã', width: '150px' }, { title: 'Tên', width: 'minmax(0,1fr)' }, { title: 'Trạng thái', width: '150px' }, { title: 'Lý do', width: 'minmax(0,1.4fr)' }]}
-              renderRow={(i) => { const r = rowOf(i); return [r.code, <b key="n" style={{ fontWeight: 500 }}>{r.name}</b>, <Status key="s" tone={r.st}>{OUTLET_LABEL[r.st]}</Status>, <span key="w" className="muted">{r.why}</span>] }} />
-            <p className="faint small" style={{ marginTop: 8 }}>{nf(total)} dòng{flt ? ' (đã lọc)' : ''}. Chỉ dựng khoảng 25 dòng đang nhìn thấy. Tìm theo tên cần máy chủ phân trang ở bản thật.</p>
+            <VirtualRows ref={vref} total={seg.keys} active={active} height={480} onRowClick={(i) => { setActive(i); setOpen(rowOf(i)) }}
+              columns={[{ title: 'Mã khách hàng', width: '180px' }, { title: 'Tên', width: 'minmax(0,1fr)' }]}
+              renderRow={(i) => { const r = rowOf(i); return [r.code, <b key="n" style={{ fontWeight: 500 }}>{r.name}</b>] }} />
           </>,
         },
         {
