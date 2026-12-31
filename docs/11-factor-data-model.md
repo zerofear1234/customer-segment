@@ -1,126 +1,93 @@
-# Data model cho bộ factor GT
+# Data model cho bộ factor GT: so với 3 bảng đang có
 
-Mục tiêu: mỗi factor của HTTM ánh xạ được vào một cột trong ClickHouse để nền tảng lọc được. Đây là **đề xuất để Data xem**, chưa kiểm tra với bảng nguồn thật.
+Đã rà lại. Rule builder hiện tại (Streamlit và nền tảng của team Data) đã đọc 3 bảng ClickHouse, nên **không dựng bảng mới từ đầu**. Việc cần làm là so từng factor của HTTM với các bảng này, rồi chỉ bổ sung phần thiếu.
 
-Điểm kiểm chứng trong mã nền tảng (`vnm-user-segment`):
-- Nền tảng chỉ lọc trên cột có sẵn trong bảng. Toán tử: `= != > >= < <= in, not in, between`. Measure: SUM, COUNT, AVG, MIN, MAX kèm HAVING.
-- Không có mốc thời gian tương đối, không so hai kỳ, không COUNT DISTINCT, không biểu đạt "khách không có doanh số".
-- Vì vậy phần tính (liên tục, tăng trưởng, số tháng có đơn, bậc thời gian) phải nằm sẵn thành cột trong mart.
+Lưu ý quan trọng: **mình chưa có sơ đồ cột thật của 3 bảng.** Cột bên dưới lấy từ danh sách field của Streamlit (bạn gửi) và từ tài liệu đã có. Cần Data cho `DESCRIBE` từng bảng để xác nhận (câu hỏi 7 trong `04-data-team-platform-notes.md`).
 
-## 1. Nguyên tắc
+## 1. Ba bảng đang dùng
 
-1. **Một dòng một khách** cho thông tin cửa hàng. **Một dòng một khách × một tháng** cho doanh số và CTTB. Tất cả cùng khóa `customer_code`, khớp bảng key mapping hiện có.
-2. **Tháng nào cũng có dòng cho mọi khách đang hoạt động, kể cả doanh số 0.** Nhờ vậy "chưa PSDS 2 tháng" là điều kiện `psds_flag = 0` trong hai tháng, không cần NOT.
-3. **Cột `month_offset`** (0 = tháng hiện tại đang chốt, 1 = tháng trước…) để segment theo lịch tự trượt mà không phải sửa điều kiện. Nên Data tính lại mỗi lần chốt tháng.
-4. Các bậc (dưới 3 tháng, 3–6 tháng…) tính sẵn thành cột chữ để chọn trực tiếp. Mốc chờ HTTM validate nên để trong bảng cấu hình, không viết cứng.
+| Bảng | Dữ liệu (theo field Streamlit) |
+|---|---|
+| `gold_user_segmentation.g_user_segmentation_mart_vnm_outlet` | Miền, NPP, Loại KH, Tỉnh/TP, Quận/huyện, Phường/xã, Loại vị trí, Ngày tạo, MST, Tủ đông, Tủ mát, Tủ hỗn hợp, Mã KH, Loại hình KH |
+| `gold_user_segmentation.g_user_segmentation_mart_vnm_outlet_converted_sales` | Tháng, Ngành, Nhóm, Nhãn, SKU, Tổng doanh số (theo mã KH) |
+| `dm_pa_tracking.dms__bc_cmkh_transformed` | Tháng CTTB, Mã CTTB (và `original_customer_code`, chưa rõ nghĩa) |
 
-## 2. Các bảng
+Ngoài ra trong repo nền tảng có bảng `segment_data.g_pmc_d2c_segmentation_all` (file `s.json`), chưa rõ nội dung.
 
-### `dim_outlet` — thông tin cửa hàng (1 dòng/khách, cập nhật hằng ngày)
-| Cột | Kiểu | Factor |
+## 2. Factor của HTTM so với 3 bảng
+
+Ký hiệu: **Có** = có vẻ đã có cột; **Gần** = có cột gần nghĩa, cần xác nhận; **Thiếu** = cần bổ sung.
+
+### Định danh cửa hàng
+| Factor | Tình trạng | Bảng hiện có | Ghi chú |
+|---|---|---|---|
+| Miền (MD, MH1, MH2, MR, MT, MY) | Có | outlet | Kiểm tra giá trị: Streamlit đang dùng MY, MB, MN, MT |
+| Mã NPP | Có | outlet | HTTM ghi "giống Streamlit" |
+| Loại KH (AL, CA, GS, H, HO, KA, KH) | Có | outlet | |
+| Loại hình KH (biến con của Loại KH) | Có | outlet | Cần quan hệ cha con để làm chọn cascade |
+| Loại vị trí Urban / Rural | Gần | outlet (Loại vị trí) | Streamlit có "Loại vị trí" nhưng chưa rõ giá trị. HTTM muốn phân loại từ địa chỉ |
+| Tham gia CTTB | Có | cttb | Tháng và mã CTTB |
+| Mức đạt CTTB 50/70/90 | Thiếu | | Hỏi Data bảng cttb có lưu kết quả chấm và mức đạt theo tháng không |
+
+### Cấu hình cửa hàng
+| Factor | Tình trạng | Ghi chú |
 |---|---|---|
-| customer_code | String | Khóa |
-| region | LowCardinality(String) | Miền: MD, MH1, MH2, MR, MT, MY |
-| npp_code | String | Mã NPP |
-| customer_type | LowCardinality(String) | Loại KH: AL, CA, GS, H, HO, KA, KH |
-| customer_format | String | Loại hình KH (biến con của loại KH, VD KA-100) |
-| location_type | LowCardinality(String) | Urban / Rural |
-| open_date | Date | Ngày mở cửa hàng |
-| open_age_bucket | LowCardinality(String) | Dưới 3 tháng, 3–6 tháng, 6 tháng–dưới 1 năm, >1 năm, >3 năm |
-| has_pg | UInt8 | PG |
-| has_cashier | UInt8 | Cashier |
+| Thời gian mở cửa hàng | Gần | outlet có `Ngày tạo`. Cần hỏi: ngày tạo mã KH có bằng ngày mở cửa hàng không. Bậc (dưới 3 tháng… trên 3 năm) tính từ ngày này |
+| Số tháng PSDS liên tục | Thiếu | Tính từ converted_sales, chưa có sẵn cột |
+| Thiết bị: Tủ đông, Tủ mát, Tủ hỗn hợp | Có | outlet có 3 cột này. Chưa rõ là cờ hay số lượng |
+| Thiết bị: Tủ VNM hay Tủ KH, số cánh, dung tích, Ụ, Kệ | Thiếu | Cần nguồn thiết bị chi tiết |
+| PG, Cashier | Thiếu | Cần nguồn |
 
-### `dim_outlet_equipment` — thiết bị (1 dòng/khách/thiết bị)
-| Cột | Kiểu | Factor |
+### Cấu hình sản phẩm
+| Factor | Tình trạng | Ghi chú |
 |---|---|---|
-| customer_code | String | Khóa |
-| owner | LowCardinality(String) | Tủ VNM / Tủ KH |
-| equipment_type | LowCardinality(String) | Tủ mát, Tủ đông, Tủ hỗn hợp, Ụ, Kệ |
-| doors | UInt8 | Tủ 1 cánh, 2 cánh |
-| capacity_l | UInt32 | Dung tích (lít) |
-| capacity_bucket | LowCardinality(String) | >= 600l / < 600l |
+| Cat (A, B, C, D, E, G) | Gần | Streamlit có `Ngành`. Cần xác nhận Ngành = Cat không |
+| Sub-cat | Gần | Streamlit có `Nhóm`. Cần xác nhận Nhóm = Sub-cat không |
+| Brand | Có | Streamlit có `Nhãn`. Danh sách brand HTTM gửi có trùng chữ hoa/thường ("Icy"/"ICY", "Ông Thọ"/"Ông thọ"), cần Data chuẩn hóa |
+| SKU | Có | converted_sales |
+| Chọn cascade Cat → Sub-cat → Brand → SKU | Thiếu | Cần bảng map (có thể lấy `DISTINCT` từ converted_sales) |
 
-Một khách có nhiều thiết bị nên lọc "có ít nhất một tủ loại X" cần Data xác nhận cách nối hoặc làm bảng cờ theo khách (`has_cooler_vnm`, `has_freezer`, …).
-
-### `dim_product` — danh mục sản phẩm
-| Cột | Kiểu | Factor |
+### Cấu hình doanh số
+| Factor | Tình trạng | Ghi chú |
 |---|---|---|
-| sku_code | String | SKU |
-| cat | LowCardinality(String) | Cat: A, B, C, D, E, G |
-| sub_cat | LowCardinality(String) | Sub-cat |
-| brand | LowCardinality(String) | Brand |
+| Doanh số bình quân tháng | Có | converted_sales: dùng SUM theo tháng chia số tháng |
+| Doanh số theo từng SKU (SCU 4tr, SN 10tr) | Có | Có cả SKU, tháng, doanh số |
+| Không PSDS (chưa phát sinh doanh số) | Gần | Bảng doanh số có thể chỉ có dòng khi có doanh số. Cần hỏi (câu 4): tháng không có dòng nghĩa là không mua hay chưa có dữ liệu |
+| AOV / Drop size | Thiếu | Cần số đơn. Bảng hiện chỉ thấy "Tổng doanh số" |
+| Tăng trưởng LM, L3M, LY | Thiếu | Tính được từ doanh số theo tháng nhưng nền tảng chưa so hai kỳ, nên cần cột tính sẵn |
+| Repeat purchase (số đơn/tháng, số tháng có đơn) | Thiếu | Cần dữ liệu đơn. Hỏi KH lấy hàng trực tiếp tại NPP có hóa đơn không |
+| Item per purchase (SKU/đơn, số ngành, số SKU đã mua) | Thiếu | Số ngành, số SKU tính được từ converted_sales nhưng nền tảng chưa có COUNT DISTINCT, cần cột tính sẵn |
 
-Dùng làm chọn cascade: chọn sub-cat thì chỉ liệt kê brand thuộc sub-cat đó. Nên ra thêm bảng map `cat → sub_cat → brand → sku`.
+### Ngoài phạm vi
+- Lịch sử CTKM, suất đã hưởng: thuộc PMC.
+- Lịch sử đổi mã KH: thuộc DMS, dashboard theo dõi.
 
-### `fact_sales_month` — doanh số khách × tháng × SKU
-| Cột | Kiểu | Ghi chú |
-|---|---|---|
-| customer_code | String | |
-| month | String (YYYY-MM) | |
-| month_offset | UInt8 | 0 = tháng chốt gần nhất |
-| sku_code, cat, sub_cat, brand | String | Lặp lại để khỏi nối |
-| revenue | Float64 | Doanh số, đã loại đơn trả và đơn hủy |
-| qty | Float64 | |
+## 3. Tóm lại cần bổ sung
 
-### `mart_outlet_month` — tổng hợp khách × tháng (bảng quan trọng nhất)
-| Cột | Kiểu | Factor |
-|---|---|---|
-| customer_code, month, month_offset | | Khóa |
-| revenue | Float64 | Doanh số mua vào |
-| psds_flag | UInt8 | 1 nếu có doanh số. **Có dòng cả khi bằng 0** |
-| psds_streak_months | UInt16 | Số tháng PSDS liên tục tính đến tháng này |
-| psds_streak_bucket | LowCardinality(String) | Dưới 1 tháng, 1–3, 3–6, >6 |
-| orders | UInt32 | Số hóa đơn gốc (đã loại đơn âm, đơn hủy) |
-| aov | Float64 | Doanh số / số đơn (Drop size) |
-| sku_count | UInt32 | Số SKU đã mua |
-| cat_count | UInt32 | Số ngành hàng đã mua |
-| sku_per_order | Float64 | Item per purchase |
-| growth_lm, growth_l3m, growth_ly | Float64 | % tăng trưởng so với tháng trước, 3 tháng trước, cùng kỳ năm trước |
-| orders_bucket | LowCardinality(String) | 1, 2–3, từ 4 |
-| months_with_order_l3m | UInt8 | Số tháng có đơn trong 3 tháng gần nhất (0–3) |
+Không cần dựng lại 3 bảng. Chỉ cần thêm, theo thứ tự ưu tiên:
 
-### `fact_cttb_month` — tham gia CTTB khách × tháng
-| Cột | Kiểu | Factor |
-|---|---|---|
-| customer_code, month, month_offset | | Khóa |
-| cttb_program | LowCardinality(String) | Greenfarm, Kemshop, SBPS, Vipshop, VNMS, VShop, Kệ Vinamilk, Kệ sữa nước, Kệ sữa bột, Kệ KH |
-| joined | UInt8 | Có tham gia |
-| achieved | UInt8 | Đạt / chưa đạt |
-| achieve_level | UInt8 | 50, 70, 90 (nếu chưa đạt) |
-
-## 3. Ánh xạ factor sang bảng
-
-| Factor HTTM | Bảng.cột | Cần Data làm gì |
-|---|---|---|
-| Miền, NPP, Loại KH, Loại hình, Loại vị trí | dim_outlet | Có sẵn hoặc lấy từ địa chỉ (Urban/Rural cần phân loại) |
-| Tham gia CTTB, mức đạt | fact_cttb_month | **Xác nhận có lưu kết quả chấm CTTB và mức đạt theo tháng không** |
-| Thời gian mở cửa hàng | dim_outlet.open_age_bucket | Mốc chờ HTTM validate |
-| Số tháng PSDS liên tục | mart_outlet_month.psds_streak_* | Tính trong mart, mốc chờ HTTM validate |
-| Thiết bị, PG, Cashier | dim_outlet_equipment, dim_outlet | Cần nguồn dữ liệu thiết bị |
-| Cat, Sub-cat, Brand, SKU | dim_product, fact_sales_month | Kiểm lại danh sách brand với ClickHouse (list brand trùng chữ hoa/thường: "Icy"/"ICY", "Ông Thọ"/"Ông thọ") |
-| Doanh số bình quân tháng, Không PSDS | mart_outlet_month.revenue, psds_flag | Cần dòng 0 cho tháng không phát sinh |
-| Doanh số theo từng SKU (SCU 4tr, SN 10tr) | fact_sales_month | Có sẵn, dùng measure có lọc riêng |
-| AOV / Drop size | mart_outlet_month.aov | Tính sẵn |
-| Tăng trưởng LM, L3M, LY | mart_outlet_month.growth_* | Tính sẵn, nền tảng chưa so hai kỳ được |
-| Repeat purchase | orders_bucket, months_with_order_l3m | **Hỏi: KH lấy hàng trực tiếp tại NPP có hóa đơn không** |
-| Item per purchase | sku_per_order, sku_count, cat_count | Tính sẵn (nền tảng chưa có COUNT DISTINCT) |
-| Lịch sử CTKM, suất đã hưởng | Không đưa vào | Thuộc PMC |
-| Lịch sử đổi mã KH | Không đưa vào | Thuộc DMS, dashboard theo dõi |
+1. **Bảng tổng hợp khách × tháng** (mart mới, tính từ converted_sales). Đây là bảng duy nhất thật sự mới, gồm các cột:
+   - `customer_code`, `month`, `month_offset` (0 = tháng chốt gần nhất)
+   - `revenue`, `psds_flag` (có dòng cả khi bằng 0), `no_psds_months`, `psds_streak_months`
+   - `sku_count`, `cat_count`
+   - `growth_lm`, `growth_l3m`, `growth_ly`
+   - Thêm `orders`, `aov`, `months_with_order_l3m` nếu có nguồn đơn
+   - Mục đích: bật được "chưa PSDS 2 tháng", "liên tục", "tăng trưởng", "số SKU đã mua", mà không phải sửa nền tảng.
+2. **Cột bổ sung cho bảng outlet:** bậc thời gian mở cửa hàng, Urban/Rural, cờ thiết bị chi tiết (Tủ VNM/KH, cánh, dung tích, Ụ, Kệ), PG, Cashier. Cột nào chưa có nguồn thì để trạng thái chờ.
+3. **Bảng cttb:** thêm mức đạt (50/70/90) nếu có dữ liệu chấm.
+4. **Bảng map sản phẩm** Cat → Sub-cat → Brand → SKU (có thể `SELECT DISTINCT` từ converted_sales).
 
 ## 4. Case mẫu: KH chưa PSDS 2 tháng, miền X
 
-Điều kiện trên mart:
-- `dim_outlet.region = X`
-- `mart_outlet_month.psds_flag = 0` với `month_offset` thuộc {1, 2}, theo cả hai tháng
+Với mart ở mục 3.1: `outlet.region = X` AND `mart.no_psds_months >= 2` (ở tháng chốt gần nhất). Hai điều kiện, không cần NOT. Suất tối đa 2/tháng thuộc PMC.
 
-Nền tảng hiện chưa cho đặt "cả hai tháng đều bằng 0". Cách làm gọn nhất: thêm một cột `no_psds_months` (số tháng liên tiếp không PSDS tính đến tháng chốt) ở `mart_outlet_month`, rồi lọc `no_psds_months >= 2`. Suất tối đa 2/tháng thuộc PMC.
+## 5. Câu hỏi cần Data trả lời (cập nhật)
 
-## 5. Câu hỏi cần chốt trước khi dựng
-
-1. Nguồn dữ liệu gốc từng nhóm là gì (DMS, SAP, hệ thống khác) và ai sở hữu?
-2. Cập nhật hằng ngày hay chốt theo tháng? Tháng chốt tính khi nào?
-3. Kết quả chấm CTTB và mức đạt có lưu theo tháng không?
-4. Khách lấy hàng trực tiếp tại NPP có hóa đơn không?
-5. Mốc "thời gian mở cửa hàng" và "số tháng PSDS liên tục" do HTTM xác nhận.
-6. Một khách có nhiều thiết bị: lọc theo bảng riêng hay cờ theo khách?
-7. Nền tảng có thêm được `month_offset` hay mốc tương đối, và nhóm loại trừ không? Nếu không, mart phải có sẵn các cột tính như `no_psds_months`.
+1. `DESCRIBE` ba bảng, để đối chiếu cột thật với bảng ở mục 2.
+2. Bảng converted_sales chỉ có dòng khi có doanh số, hay có cả dòng 0? Đã loại đơn trả, đơn hủy chưa?
+3. Cột `Ngành`, `Nhóm` trong converted_sales tương ứng Cat, Sub-cat không?
+4. `Ngày tạo` trong outlet có phải ngày mở cửa hàng không?
+5. Bảng cttb có lưu kết quả chấm và mức đạt theo tháng không? `original_customer_code` là gì?
+6. Có nguồn nào cho số đơn, thiết bị chi tiết, PG, Cashier không?
+7. Tần suất cập nhật của ba bảng, và cách biết một tháng đã đủ dữ liệu.
+8. Nền tảng có thêm được mốc tháng tương đối hoặc nhóm loại trừ không? Nếu có thì mart có thể gọn hơn.
